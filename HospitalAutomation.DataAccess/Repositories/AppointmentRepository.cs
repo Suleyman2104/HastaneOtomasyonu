@@ -48,6 +48,28 @@ public sealed class AppointmentRepository : EfRepository<Appointment>, IAppointm
         HasConflictAsync(
             appointment => appointment.PatientId == patientId, start, duration, excludedAppointmentId, cancellationToken);
 
+    public Task<IReadOnlyDictionary<string, int>> CountByDepartmentAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
+        CountByAsync(appointment => appointment.Doctor!.Department!.Name, from, to, cancellationToken);
+
+    public Task<IReadOnlyDictionary<AppointmentStatus, int>> CountByStatusAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
+        CountByAsync(appointment => appointment.Status, from, to, cancellationToken);
+
+    public Task<IReadOnlyDictionary<DateTime, int>> CountByDayAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
+        CountByAsync(appointment => appointment.AppointmentDate.Date, from, to, cancellationToken);
+
+    /// <summary>Gruplama veritabanında yapılır; randevular belleğe alınmaz.</summary>
+    private async Task<IReadOnlyDictionary<TKey, int>> CountByAsync<TKey>(
+        Expression<Func<Appointment, TKey>> key, DateTime from, DateTime to, CancellationToken cancellationToken)
+        where TKey : notnull =>
+        await Entities
+            .Where(appointment => appointment.AppointmentDate >= from && appointment.AppointmentDate < to)
+            .GroupBy(key)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Key, row => row.Count, cancellationToken);
+
     private Task<bool> HasConflictAsync(
         Expression<Func<Appointment, bool>> owner, DateTime start, TimeSpan duration, int? excludedAppointmentId,
         CancellationToken cancellationToken)

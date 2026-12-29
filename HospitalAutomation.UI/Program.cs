@@ -3,6 +3,7 @@ using DevExpress.XtraEditors;
 using HospitalAutomation.Business;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace HospitalAutomation.UI;
 
@@ -34,6 +35,7 @@ internal static class Program
 
             services = new ServiceCollection()
                 .AddHospitalAutomation(configuration)
+                .AddLogging(logging => logging.AddDebug())
                 .BuildServiceProvider();
 
             Task.Run(() => services.InitializeDatabaseAsync()).GetAwaiter().GetResult();

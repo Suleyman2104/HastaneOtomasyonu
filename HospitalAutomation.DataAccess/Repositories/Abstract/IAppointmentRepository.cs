@@ -1,4 +1,5 @@
 using HospitalAutomation.Entities;
+using HospitalAutomation.Entities.Enums;
 
 namespace HospitalAutomation.DataAccess.Repositories.Abstract;
 
@@ -34,4 +35,16 @@ public interface IAppointmentRepository : IRepository<Appointment>
     Task<bool> HasPatientConflictAsync(
         int patientId, DateTime start, TimeSpan duration, int? excludedAppointmentId = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Aralıktaki randevuları (başlangıç dahil, son hariç) bölüm adına göre sayar.</summary>
+    Task<IReadOnlyDictionary<string, int>> CountByDepartmentAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default);
+
+    /// <summary>Aralıktaki randevuları (başlangıç dahil, son hariç) duruma göre sayar.</summary>
+    Task<IReadOnlyDictionary<AppointmentStatus, int>> CountByStatusAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default);
+
+    /// <summary>Aralıktaki randevuları (başlangıç dahil, son hariç) güne göre sayar. Randevusuz günler yer almaz.</summary>
+    Task<IReadOnlyDictionary<DateTime, int>> CountByDayAsync(
+        DateTime from, DateTime to, CancellationToken cancellationToken = default);
 }

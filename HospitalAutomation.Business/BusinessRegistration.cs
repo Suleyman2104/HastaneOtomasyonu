@@ -1,3 +1,6 @@
+using HospitalAutomation.Business.Abstract;
+using HospitalAutomation.Business.Ai;
+using HospitalAutomation.Business.Services;
 using HospitalAutomation.DataAccess;
 using HospitalAutomation.DataAccess.Seeding;
 using Microsoft.Extensions.Configuration;
@@ -8,6 +11,8 @@ namespace HospitalAutomation.Business;
 /// <summary>Arayüzün, alt katmanları tanımadan uygulamayı kurmasını sağlar.</summary>
 public static class BusinessRegistration
 {
+    private static readonly TimeSpan AiRequestTimeout = TimeSpan.FromSeconds(60);
+
     public static IServiceCollection AddHospitalAutomation(
         this IServiceCollection services, IConfiguration configuration)
     {
@@ -18,7 +23,18 @@ public static class BusinessRegistration
                 $"appsettings.json içinde \"ConnectionStrings:{DataAccessRegistration.ConnectionStringName}\" değeri bulunamadı.");
         }
 
-        return services.AddDataAccess(connectionString);
+        services.AddDataAccess(connectionString);
+        services.AddLogging();
+        services.AddSingleton(TimeProvider.System);
+
+        services.AddScoped<IDepartmentService, DepartmentService>();
+        services.AddScoped<IDoctorService, DoctorService>();
+        services.AddScoped<IPatientService, PatientService>();
+        services.AddScoped<IAppointmentService, AppointmentService>();
+        services.AddScoped<IExaminationService, ExaminationService>();
+        services.AddScoped<IStatisticsService, StatisticsService>();
+
+        return services.AddAiAssistant(configuration);
     }
 
     /// <summary>Veritabanını açılışa hazırlar; ilk çalıştırmada oluşturur ve örnek kayıtları ekler.</summary>
@@ -29,5 +45,33 @@ public static class BusinessRegistration
         await scope.ServiceProvider
             .GetRequiredService<IDatabaseInitializer>()
             .InitializeAsync(cancellationToken);
+    }
+
+    private static IServiceCollection AddAiAssistant(this IServiceCollection services, IConfiguration configuration)
+    {
+        GeminiOptions options =
+            configuration.GetSection(GeminiOptions.SectionName).Get<GeminiOptions>() ?? new GeminiOptions();
+        if (!options.HasApiKey)
+        {
+            options.ApiKey = configuration[GeminiOptions.ApiKeyEnvironmentVariable] ?? string.Empty;
+        }
+
+        if (!Uri.TryCreate(options.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute, out Uri? baseAddress))
+        {
+            throw new InvalidOperationException(
+                $"appsettings.json içindeki \"{GeminiOptions.SectionName}:BaseUrl\" geçerli bir adres değil.");
+        }
+
+        services.AddSingleton(options);
+        services.AddScoped<IAiAssistantService, AiAssistantService>();
+        services
+            .AddHttpClient<ITextGenerator, GeminiTextGenerator>(client =>
+            {
+                client.BaseAddress = baseAddress;
+                client.Timeout = AiRequestTimeout;
+            })
+            .RedactLoggedHeaders([GeminiTextGenerator.ApiKeyHeader]);
+
+        return services;
     }
 }
