@@ -5,7 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\HospitalAutomation.DataAccess\HospitalAutomation.DataAccess.csproj" />
+    <!-- PrivateAssets="compile": arayüz katmanı, veri erişim sınıflarını doğrudan kullanamaz -->
+    <ProjectReference Include="..\HospitalAutomation.DataAccess\HospitalAutomation.DataAccess.csproj" PrivateAssets="compile" />
     <ProjectReference Include="..\HospitalAutomation.Entities\HospitalAutomation.Entities.csproj" />
   </ItemGroup>
 
