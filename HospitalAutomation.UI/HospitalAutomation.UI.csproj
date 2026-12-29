@@ -19,6 +19,15 @@
     <ProjectReference Include="..\HospitalAutomation.Entities\HospitalAutomation.Entities.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\hospital.svg" />
+  </ItemGroup>
+
+  <!-- Formlar kodla kurulur; Visual Studio bunları tasarımcı yerine kod olarak açar -->
+  <ItemGroup>
+    <Compile Update="**\*.cs" SubType="Code" />
+  </ItemGroup>
+
   <!-- Gerçek ayar dosyası repoda bulunmaz; yerelde varsa çıktı klasörüne kopyalanır -->
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />

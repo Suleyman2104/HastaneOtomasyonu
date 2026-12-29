@@ -21,7 +21,8 @@ internal static class SampleData
     private const int AdultAge = 18;
     private const int PastDays = 30;
     private const int FutureDays = 14;
-    private const int AppointmentsPerDay = 5;
+    private const int MinAppointmentsPerDay = 3;
+    private const int MaxAppointmentsPerDay = 8;
 
     // Sabit başlangıç değeri, her kurulumda aynı dağılımın oluşmasını sağlar.
     private const int RandomSeed = 2026;
@@ -218,10 +219,11 @@ internal static class SampleData
                 continue;
             }
 
-            for (int slot = 0; slot < AppointmentsPerDay; slot++)
+            int appointmentCount = random.Next(MinAppointmentsPerDay, MaxAppointmentsPerDay + 1);
+            for (int slot = 0; slot < appointmentCount; slot++)
             {
                 // Randevular günün farklı saatlerine düştüğü için doktor veya hasta çakışması oluşmaz.
-                DateTime start = day.AddHours(9 + slot * 1.5);
+                DateTime start = day.AddHours(9 + slot);
                 Doctor doctor = Pick(doctors, random);
                 string departmentName = doctor.Department!.Name;
                 Patient patient = Pick(departmentName == Pediatrics ? children : adults, random);
