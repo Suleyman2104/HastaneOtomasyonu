@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win.Design" Version="25.2.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HospitalAutomation.Business\HospitalAutomation.Business.csproj" />
+    <ProjectReference Include="..\HospitalAutomation.Entities\HospitalAutomation.Entities.csproj" />
+  </ItemGroup>
+
+  <!-- Gerçek ayar dosyası repoda bulunmaz; yerelde varsa çıktı klasörüne kopyalanır -->
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="appsettings.example.json" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+</Project>

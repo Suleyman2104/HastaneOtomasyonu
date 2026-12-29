@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Çözümdeki tüm projeler için ortak derleme ayarları -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <NeutralLanguage>tr-TR</NeutralLanguage>
+  </PropertyGroup>
+
+</Project>
