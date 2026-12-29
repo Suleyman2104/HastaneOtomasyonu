@@ -195,6 +195,7 @@ internal static class SampleData
                 today.AddYears(-age).AddDays(-sequence), gender)
             {
                 BloodType = bloodType,
+                Email = $"hasta{sequence}@example.com",
                 Address = address
             };
     }

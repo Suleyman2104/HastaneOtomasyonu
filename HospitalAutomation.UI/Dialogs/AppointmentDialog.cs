@@ -80,6 +80,9 @@ public sealed class AppointmentDialog : EditDialog
         AddEditor("Şikâyet", _complaint, nameof(AppointmentInput.Complaint));
     }
 
+    /// <summary>Kaydedilen randevu; pencere kapanınca listede bu kayıt seçilir.</summary>
+    public Appointment? SavedAppointment { get; private set; }
+
     protected override async Task LoadDataAsync()
     {
         Task<OperationResult<IReadOnlyList<Patient>>> patients =
@@ -118,9 +121,16 @@ public sealed class AppointmentDialog : EditDialog
             Complaint = _complaint.Text
         };
 
-        return await Services.RunAsync((IAppointmentService service) => _appointment is null
+        OperationResult<Appointment> result = await Services.RunAsync((IAppointmentService service) => _appointment is null
             ? service.CreateAsync(input)
             : service.UpdateAsync(_appointment.Id, input));
+
+        if (result.IsSuccess)
+        {
+            SavedAppointment = result.Value;
+        }
+
+        return result;
     }
 
     /// <summary>Randevu verilebilecek ilk günü bulur; mesai bittiyse sonraki iş gününe geçer.</summary>

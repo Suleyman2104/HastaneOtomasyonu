@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using DevExpress.Utils.Layout;
@@ -120,9 +121,21 @@ public abstract class ListModule<TRow> : ModuleControl where TRow : BaseEntity
 
         if (Messages.Confirm(this, "Dosya kaydedildi. Şimdi açmak ister misiniz?"))
         {
-            Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+            OpenFile(dialog.FileName);
         }
 
         return Task.CompletedTask;
+    }
+
+    private void OpenFile(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Win32Exception)
+        {
+            Messages.ShowError(this, "Dosya kaydedildi ancak açılamadı. Bu dosya türünü açan bir program kurulu olmayabilir.");
+        }
     }
 }

@@ -198,18 +198,44 @@ public sealed class AppointmentModule : ListModule<Appointment>
         e.Handled = true;
     }
 
-    private Task CreateAsync() => ShowDialogAsync(new AppointmentDialog(Services, new AppointmentDraft()));
+    private Task CreateAsync() => OpenAppointmentAsync(new AppointmentDialog(Services, new AppointmentDraft()));
 
     private Task EditAsync() =>
         SelectedRow is { } appointment
-            ? ShowDialogAsync(new AppointmentDialog(Services, appointment))
+            ? OpenAppointmentAsync(new AppointmentDialog(Services, appointment))
             : Task.CompletedTask;
+
+    /// <summary>Kaydedilen randevu listede seçilir; süzgeçlerin dışında kalıyorsa kullanıcı bilgilendirilir.</summary>
+    private async Task OpenAppointmentAsync(AppointmentDialog dialog)
+    {
+        using (dialog)
+        {
+            if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SavedAppointment is not { } saved)
+            {
+                return;
+            }
+
+            await ReloadAsync(saved.Id);
+            if (SelectedRow?.Id != saved.Id)
+            {
+                Messages.ShowInfo(this,
+                    $"Randevu {saved.AppointmentDate:dd.MM.yyyy HH:mm} için kaydedildi. " +
+                    "Listede görmek için tarih aralığını, doktor seçimini veya aramayı değiştiriniz.");
+            }
+        }
+    }
 
     private async Task OpenExaminationAsync()
     {
-        if (await LoadSelectedDetailsAsync() is { } appointment)
+        if (await LoadSelectedDetailsAsync() is not { } appointment)
         {
-            await ShowDialogAsync(new ExaminationDialog(Services, appointment));
+            return;
+        }
+
+        using var dialog = new ExaminationDialog(Services, appointment);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            await ReloadAsync();
         }
     }
 
@@ -277,16 +303,5 @@ public sealed class AppointmentModule : ListModule<Appointment>
 
         Messages.ShowError(this, result.ErrorMessage);
         return null;
-    }
-
-    private async Task ShowDialogAsync(EditDialog dialog)
-    {
-        using (dialog)
-        {
-            if (dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                await ReloadAsync();
-            }
-        }
     }
 }

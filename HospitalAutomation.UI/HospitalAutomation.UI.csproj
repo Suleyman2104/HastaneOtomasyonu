@@ -4,6 +4,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets\hospital.ico</ApplicationIcon>
+    <!-- Bilgisayarda .NET 8 yoksa daha yeni bir sürümle çalışır -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,9 +31,9 @@
     <Compile Update="**\*.cs" SubType="Code" />
   </ItemGroup>
 
-  <!-- Gerçek ayar dosyası repoda bulunmaz; yerelde varsa çıktı klasörüne kopyalanır -->
+  <!-- Gerçek ayar dosyası repoda bulunmaz; yerelde varsa çıktı klasörüne kopyalanır, yayına ve setup dosyasına girmez -->
   <ItemGroup>
-    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <None Update="appsettings.example.json" CopyToOutputDirectory="Never" />
   </ItemGroup>
 

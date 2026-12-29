@@ -18,9 +18,12 @@ namespace HospitalAutomation.UI.Modules;
 /// </summary>
 public sealed class AiAssistantModule : ModuleControl
 {
+    private const string PrivacyNotice =
+        "Yazdıklarınız Google Gemini servisine gönderilir. Ad, soyad gibi kimlik bilgisi yazmayınız.";
+
     private readonly MemoEdit _complaint = Editors.CreateMemo(
         EntityLimits.ComplaintMax, "Örnek: İki gündür başım ağrıyor, ışığa bakınca artıyor.");
-    private readonly SpinEdit _age = new() { EditValue = null };
+    private readonly SpinEdit _age = new();
     private readonly ImageComboBoxEdit _gender = Editors.CreateEnum(Gender.Unspecified);
     private readonly LabelControl _suggestedDepartment = CreateResultLabel();
     private readonly LabelControl _urgency = CreateResultLabel();
@@ -43,7 +46,9 @@ public sealed class AiAssistantModule : ModuleControl
         _age.Properties.MaxValue = EntityLimits.MaxAge;
         _age.Properties.AllowNullInput = DefaultBoolean.True;
         _age.Properties.NullValuePrompt = "isteğe bağlı";
-        _warning.Text = "Yazdıklarınız Google Gemini servisine gönderilir. Ad, soyad gibi kimlik bilgisi yazmayınız.";
+        // Boş değer, yukarıdaki izin verildikten sonra atanır; yoksa kutu 0 ile açılır ve modele "Yaş: 0" gider
+        _age.EditValue = null;
+        _warning.Text = PrivacyNotice;
         _suggestedDepartment.Appearance.FontSizeDelta = 5;
 
         var layout = new TablePanel { Dock = DockStyle.Fill };
@@ -178,7 +183,10 @@ public sealed class AiAssistantModule : ModuleControl
 
         if (suggestion is null)
         {
+            // Önceki şikâyete ait uyarı (ör. 112) yeni şikâyetin yanında kalmamalıdır
             _urgency.Text = " ";
+            _warning.Text = PrivacyNotice;
+            _warning.Appearance.FontStyleDelta = FontStyle.Regular;
         }
         else
         {
