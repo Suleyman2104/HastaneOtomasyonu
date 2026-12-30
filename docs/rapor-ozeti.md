@@ -4,13 +4,14 @@ Bu belge, dönem projesi raporunun veritabanı ve mimari bölümlerine kaynak ol
 
 ## 1. Veritabanı tasarımı
 
-Veritabanı Code First yaklaşımıyla, Entity Framework Core migration'ları üzerinden oluşturulur. Altı tablo vardır.
+Veritabanı Code First yaklaşımıyla, Entity Framework Core migration'ları üzerinden oluşturulur. Yedi tablo vardır.
 
 ### ER şeması
 
 ```mermaid
 erDiagram
     Departments ||--o{ Doctors : "çalıştırır"
+    Users |o--o| Doctors : "hesabıdır"
     Doctors ||--o{ Appointments : "bakar"
     Patients ||--o{ Appointments : "alır"
     Prescriptions }o--|| MedicalRecords : "yazılır"
@@ -81,6 +82,17 @@ erDiagram
         datetime2(0) CreatedAt
         bit IsActive
     }
+    Users {
+        int Id PK
+        int DoctorId FK,UK "boş olabilir"
+        varchar(30) Username UK
+        nvarchar(100) FullName
+        varchar(200) PasswordHash
+        int Role "enum"
+        datetime2(0) LastLoginAt "boş olabilir"
+        datetime2(0) CreatedAt
+        bit IsActive
+    }
 ```
 
 ### Tablolar
@@ -93,6 +105,7 @@ erDiagram
 | Appointments | Hasta ile doktoru bir tarih ve saatte buluşturan randevular |
 | MedicalRecords | Randevunun muayene sonucu: tanı, doktor notları, tedavi planı, hasta özeti |
 | Prescriptions | Muayenede yazılan ilaçlar; her satır bir ilaçtır |
+| Users | Giriş hesapları: kullanıcı adı, parola özeti, rol ve doktor hesaplarında bağlı olduğu doktor |
 
 ### İlişkiler
 
@@ -103,6 +116,7 @@ erDiagram
 | Patients → Appointments | Bire çok | Engellenir (`Restrict`) |
 | Appointments → MedicalRecords | Bire sıfır veya bir | Birlikte silinir (`Cascade`) |
 | MedicalRecords → Prescriptions | Bire çok | Birlikte silinir (`Cascade`) |
+| Doctors → Users | Bire sıfır veya bir | Engellenir (`Restrict`) |
 
 Hasta ile doktor arasında doğrudan ilişki yoktur; aradaki çoka çok ilişkiyi `Appointments` tablosu kurar.
 
@@ -116,6 +130,9 @@ Hasta ile doktor arasında doğrudan ilişki yoktur; aradaki çoka çok ilişkiy
 | Doktorun aynı saatte tek geçerli randevusu olur; iptal edilen ve gelinmeyen randevular saati boşaltır | `UX_Appointments_DoctorId_AppointmentDate` (yalnızca planlanan ve tamamlanan randevularda geçerli filtreli indeks) |
 | Her randevunun en fazla bir muayene kaydı olur | `IX_MedicalRecords_AppointmentId` (benzersiz) |
 | İlaç süresi 1 ile 365 gün arasındadır | `CK_Prescriptions_DurationDays` |
+| Kullanıcı adı benzersizdir | `UX_Users_Username` |
+| Bir doktorun en fazla bir hesabı olur | `UX_Users_DoctorId` |
+| Yalnızca doktor rolündeki hesap bir doktora bağlıdır | `CK_Users_DoctorId` |
 
 Aynı kurallar iş katmanında da denetlenir. Kullanıcı anlaşılır bir mesaj görür; veritabanı kısıtları ise aynı anda gelen iki kayıt gibi durumlar için son güvencedir.
 
@@ -129,7 +146,7 @@ flowchart TB
     end
     subgraph BL["HospitalAutomation.Business"]
         direction LR
-        S["Servisler ve<br/>hastane kuralları"] ~~~ H["Merkezî hata<br/>yönetimi"] ~~~ G["Gemini<br/>bağlantısı"]
+        S["Servisler ve<br/>hastane kuralları"] ~~~ Y["Giriş ve<br/>yetkiler"] ~~~ H["Merkezî hata<br/>yönetimi"] ~~~ G["Gemini<br/>bağlantısı"]
     end
     subgraph DA["HospitalAutomation.DataAccess"]
         direction LR
@@ -149,7 +166,7 @@ flowchart TB
 Bir işlemin akışı, örneğin randevu verme:
 
 1. `AppointmentDialog` alanları bir `AppointmentInput` nesnesine koyar ve `ServiceRunner` üzerinden servisi çağırır.
-2. `AppointmentService` çalışma saatini, hastanın ve doktorun durumunu ve çakışmaları denetler.
+2. `SecuredService`, oturumdaki kullanıcının randevu verme yetkisini denetler. Ardından `AppointmentService` çalışma saatini, hastanın ve doktorun durumunu ve çakışmaları denetler.
 3. `Appointment` sınıfının kurucusu alanları doğrular; `AppointmentRepository` kaydı veritabanına yazar.
 4. Sonuç her durumda `OperationResult` olarak döner. Kural ihlalinde pencere kapanmaz, hatalı alanın yanında mesaj görünür.
 
@@ -225,9 +242,19 @@ classDiagram
         +int DurationDays
         +string Instructions
     }
+    class User {
+        +string Username
+        +string FullName
+        +string PasswordHash
+        +UserRole Role
+        +int DoctorId
+        +AssignRole(role, doctorId)
+        +RecordLogin(time)
+    }
 
-    BaseEntity <|-- Person
+    BaseEntity <|-- User
     BaseEntity <|-- Department
+    BaseEntity <|-- Person
     BaseEntity <|-- Appointment
     BaseEntity <|-- MedicalRecord
     BaseEntity <|-- Prescription
@@ -236,6 +263,7 @@ classDiagram
     Department "1" o-- "*" Doctor : çalıştırır
     Doctor "1" --> "*" Appointment : bakar
     Patient "1" --> "*" Appointment : alır
+    User "0..1" --> "0..1" Doctor : hesabıdır
     MedicalRecord "0..1" --* "1" Appointment
     Prescription "*" --* "1" MedicalRecord : yazılır
 ```
@@ -256,9 +284,22 @@ classDiagram
         <<abstract>>
         #ExecuteAsync(operation) OperationResult
     }
+    class AuthenticationService
+    class SecuredService {
+        <<abstract>>
+        #IUserSession Session
+        #ExecuteAsync(permission, operation)
+    }
+    class IUserSession {
+        <<interface>>
+        +SignedInUser Current
+        +Can(permission) bool
+        +Demand(permission)
+    }
     class CrudService["CrudService#lt;TEntity, TInput#gt;"] {
         <<abstract>>
         #string RecordName*
+        #Permission ManagePermission*
         +GetAllAsync()
         +CreateAsync(input)
         +UpdateAsync(id, input)
@@ -279,6 +320,7 @@ classDiagram
     class PatientService
     class DoctorService
     class DepartmentService
+    class UserService
     class AppointmentService
     class ExaminationService
     class StatisticsService
@@ -303,15 +345,20 @@ classDiagram
     class PatientRepository
     class DoctorRepository
     class AppointmentRepository
+    class UserRepository
 
-    ServiceBase <|-- CrudService
-    ServiceBase <|-- AppointmentService
-    ServiceBase <|-- ExaminationService
-    ServiceBase <|-- StatisticsService
-    ServiceBase <|-- AiAssistantService
+    ServiceBase <|-- AuthenticationService
+    ServiceBase <|-- SecuredService
+    IUserSession <-- SecuredService
+    SecuredService <|-- CrudService
+    SecuredService <|-- AppointmentService
+    SecuredService <|-- ExaminationService
+    SecuredService <|-- StatisticsService
+    SecuredService <|-- AiAssistantService
     ICrudService <|.. CrudService
     CrudService <|-- PersonService
     CrudService <|-- DepartmentService
+    CrudService <|-- UserService
     PersonService <|-- PatientService
     PersonService <|-- DoctorService
     AiAssistantService --> ITextGenerator
@@ -321,9 +368,10 @@ classDiagram
     EfRepository <|-- PatientRepository
     EfRepository <|-- DoctorRepository
     EfRepository <|-- AppointmentRepository
+    EfRepository <|-- UserRepository
 ```
 
-Diyagramda yer kazanmak için her servisin kendi arayüzü (`IPatientService`, `IAppointmentService` vb.) ve özel repository arayüzleri (`IPatientRepository` vb.) gösterilmemiştir. Arayüz katmanı servisleri yalnızca bu arayüzler üzerinden tanır.
+Diyagramda yer kazanmak için her servisin kendi arayüzü (`IPatientService`, `IAppointmentService` vb.) ve özel repository arayüzleri (`IPatientRepository` vb.) gösterilmemiştir. Arayüz katmanı servisleri yalnızca bu arayüzler üzerinden tanır. `AuthenticationService` girişten önce de çalıştığı için `SecuredService` sınıfından türemez.
 
 ### Ekranlar ve raporlar
 
@@ -338,6 +386,8 @@ classDiagram
     class ModuleControl {
         <<abstract>>
         +string Title*
+        +ModuleTheme Theme*
+        +Permission RequiredPermission
         +ActionGroups
         +RefreshAsync()*
     }
@@ -364,6 +414,7 @@ classDiagram
     CrudModule <|-- PatientModule
     CrudModule <|-- DoctorModule
     CrudModule <|-- DepartmentModule
+    CrudModule <|-- UserModule
     HospitalReport <|-- PrescriptionReport
     HospitalReport <|-- PatientHistoryReport
     HospitalReport <|-- StatisticsReport
@@ -392,11 +443,20 @@ classDiagram
         <<abstract>>
         #ReadDetails()*
     }
+    class AccountDialog {
+        <<abstract>>
+        #AddField(caption, editor)
+    }
 
+    EditDialog <|-- AccountDialog
+    AccountDialog <|-- LoginDialog
+    AccountDialog <|-- FirstAdministratorDialog
+    EditDialog <|-- ChangePasswordDialog
     EditDialog <|-- AppointmentDialog
     EditDialog <|-- ExaminationDialog
     EditDialog <|-- CrudDialog
     CrudDialog <|-- DepartmentDialog
+    CrudDialog <|-- UserDialog
     CrudDialog <|-- PersonDialog
     PersonDialog <|-- PatientDialog
     PersonDialog <|-- DoctorDialog
@@ -404,17 +464,19 @@ classDiagram
 
 Her `CrudModule`, `CreateDialog` metoduyla kendi `CrudDialog` penceresini açar; listeyi yenileme, silme ve geri getirme ortak sınıftadır.
 
+Renkli başlıklar (`ModuleBanner`) ve özet kutuları (`KpiCard`) da ortak bir üst sınıftan, `PaintedControl` sınıfından türer. Her ekranın rengi, simgesi ve çizimi tek bir `ModuleTheme` nesnesinden gelir.
+
 ## 4. OOP kavramları kodda nerede?
 
 | Kavram | Nerede | Ne sağlıyor |
 | --- | --- | --- |
-| Kapsülleme | [Appointment.cs](../HospitalAutomation.Entities/Appointment.cs), [MedicalRecord.cs](../HospitalAutomation.Entities/MedicalRecord.cs) | `Status` dışarıdan değiştirilemez; durum yalnızca `Cancel()`, `CompleteExamination()` gibi metotlarla değişir. Reçete listesi dışarıya salt okunur verilir. |
+| Kapsülleme | [Appointment.cs](../HospitalAutomation.Entities/Appointment.cs), [MedicalRecord.cs](../HospitalAutomation.Entities/MedicalRecord.cs) | `Status` dışarıdan değiştirilemez; durum yalnızca `Cancel()`, `CompleteExamination()` gibi metotlarla değişir. Kullanıcının rolü ile doktor bağlantısı da birlikte, `AssignRole()` ile değişir. Reçete listesi dışarıya salt okunur verilir. |
 | Doğrulamalı property | [Person.cs](../HospitalAutomation.Entities/Common/Person.cs), [Guard.cs](../HospitalAutomation.Entities/Validation/Guard.cs) | Geçersiz ad, kimlik numarası veya telefonla nesne oluşturulamaz. |
-| Kalıtım | `BaseEntity → Person → Doctor / Patient` | Ortak alanlar bir kez yazılır. |
+| Kalıtım | `BaseEntity → Person → Doctor / Patient`, `ServiceBase → SecuredService → CrudService` | Ortak alanlar ve yetki denetimi bir kez yazılır. |
 | Soyut sınıf | [BaseEntity.cs](../HospitalAutomation.Entities/Common/BaseEntity.cs), [CrudService.cs](../HospitalAutomation.Business/Services/CrudService.cs), [EditDialog.cs](../HospitalAutomation.UI/Dialogs/EditDialog.cs) | Ortak akış üst sınıfta durur, eksik adımları alt sınıf doldurur (Template Method). |
-| Çok biçimlilik | `DisplayName`, `CheckRulesAsync`, `ActionGroups` | [MainForm.cs](../HospitalAutomation.UI/MainForm.cs) altı ekranı da `ModuleControl` olarak tanır; her biri kendi komutlarını verir. `DisplayName` doktorda unvanla, reçetede dozla birlikte döner. |
+| Çok biçimlilik | `DisplayName`, `CheckRulesAsync`, `ActionGroups` | [MainForm.cs](../HospitalAutomation.UI/MainForm.cs) yedi ekranı da `ModuleControl` olarak tanır; her biri kendi komutlarını, rengini ve gereken yetkiyi verir. `DisplayName` doktorda unvanla, reçetede dozla birlikte döner. |
 | Interface | [ICrudService.cs](../HospitalAutomation.Business/Abstract/ICrudService.cs), [IRepository.cs](../HospitalAutomation.DataAccess/Repositories/Abstract/IRepository.cs), [ITextGenerator.cs](../HospitalAutomation.Business/Ai/ITextGenerator.cs) | Katmanlar birbirinin sınıfını değil arayüzünü tanır. Gemini yerine başka bir model kullanmak için tek sınıf yazmak yeter. |
-| Generic yapı | [EfRepository.cs](../HospitalAutomation.DataAccess/Repositories/EfRepository.cs), [CrudModule.cs](../HospitalAutomation.UI/Modules/CrudModule.cs), [OperationResult.cs](../HospitalAutomation.Business/Common/OperationResult.cs) | Aynı kod hasta, doktor ve bölüm için tür güvenli çalışır. |
+| Generic yapı | [EfRepository.cs](../HospitalAutomation.DataAccess/Repositories/EfRepository.cs), [CrudModule.cs](../HospitalAutomation.UI/Modules/CrudModule.cs), [OperationResult.cs](../HospitalAutomation.Business/Common/OperationResult.cs) | Aynı kod hasta, doktor, bölüm ve kullanıcı için tür güvenli çalışır. |
 | Koleksiyonlar | `List`, `Dictionary`, `HashSet`, `SortedDictionary`, `BindingList` | Dolu saatleri ayıklama, reçete eşitleme, grafik verileri. Örnek: [ExaminationService.cs](../HospitalAutomation.Business/Services/ExaminationService.cs) |
 | Hata yönetimi | [ServiceBase.cs](../HospitalAutomation.Business/Services/ServiceBase.cs), [SaveErrorTranslator.cs](../HospitalAutomation.DataAccess/Exceptions/SaveErrorTranslator.cs) | `try/catch` tek yerdedir. Kural hataları kullanıcıya aynen, teknik hatalar sade bir mesajla gösterilir. |
 | Özel istisnalar | `DomainException → EntityValidationException, InvalidEntityStateException, BusinessRuleException` | Hatanın türü ve ait olduğu alan bilinir; mesaj doğru kutunun yanında çıkar. |
@@ -428,6 +490,8 @@ Her `CrudModule`, `CreateDialog` metoduyla kendi `CrudDialog` penceresini açar;
 | Randevusu olan hastayı veya doktoru silmenin geçmişi bozması | Geçmişi olan kayıt silinmez, pasife alınır. Pasif kayıtlar listeden geri getirilebilir. |
 | Yapay zekânın hastanede olmayan bir bölüm önermesi | İstekle birlikte bir JSON şeması gönderilir; model yalnızca kayıtlı bölümlerden seçebilir. Gelen yanıt ayrıca kodda denetlenir. |
 | Sağlık verisinin dış servise gitmesi | Hasta adı gönderilmez; metindeki kimlik numarası, telefon ve e-posta maskelenir. |
+| Ekranda gizlenen bir işlemin başka yoldan çalıştırılabilmesi | Yetki yalnızca düğmeyi gizleyerek değil, her servis çağrısından önce `SecuredService` içinde de denetlenir. Rollerin yetkileri tek tabloda (`RolePermissions`) durur. |
+| Kodda herkesin bildiği hazır bir yönetici parolası bulunması | Hazır hesap yoktur; ilk açılışta yönetici hesabını kullanıcı oluşturur. Parolanın yalnızca PBKDF2 özeti saklanır. |
 | Her ekranda ve serviste aynı kodun yinelenmesi | Ortak akış generic soyut sınıflara taşındı (`CrudService`, `CrudModule`, `CrudDialog`). |
 | Veritabanı veya yapay zekâ beklenirken ekranın donması | Tüm çağrılar `async/await` ile arka planda yapılır; yapay zekâ isteği düğmeden durdurulabilir. |
 | Önceki hastaya ait acil durum uyarısının ekranda kalması | Yeni istekte ve temizlemede sonuç alanlarının tümü sıfırlanır. |
