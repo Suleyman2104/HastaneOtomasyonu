@@ -8,7 +8,7 @@ Personel kendi hesabıyla giriş yapar; yönetici, danışma görevlisi ve dokto
 
 ## Özellikler
 
-- **Kullanıcı girişi ve roller:** Her personelin kendi hesabı vardır. Yetkisi olmayan ekran ve düğmeler gösterilmez, servisler de yetkisiz işlemi reddeder.
+- **Üyelik, giriş ve roller:** Doktor veya danışma görevlisi giriş ekranından üye olur ve görevini kendisi seçer; hesap, yönetici onaylayınca açılır. Yetkisi olmayan ekran ve düğmeler gösterilmez, servisler de yetkisiz işlemi reddeder.
 - **Genel bakış:** Hasta, doktor ve randevu sayıları; seçilen dönem için günlük, bölüme göre ve duruma göre grafikler.
 - **Randevular:** Yalnızca doktorun boş saatleri seçilebilir. Hafta sonuna, geçmişe, mesai dışına veya dolu bir saate randevu verilemez.
 - **Muayene ve reçete:** Tanı, doktor notları, tedavi planı ve ilaç listesi tek pencerede kaydedilir.
@@ -16,13 +16,13 @@ Personel kendi hesabıyla giriş yapar; yönetici, danışma görevlisi ve dokto
 - **Yapay zekâ asistanı:** Şikâyete göre bölüm ve aciliyet önerisi, doktor notundan hasta özeti.
 - **Raporlar:** Reçete, hasta geçmişi ve istatistik raporu; tüm listeler Excel'e ve PDF'e aktarılabilir, yazdırılabilir.
 
-| Giriş | Doktorun gördüğü ekran |
+| Giriş | Üye olma |
 | --- | --- |
-| ![Giriş penceresi](docs/ekranlar/giris.png) | ![Doktorun kendi randevuları](docs/ekranlar/randevularim.png) |
+| ![Giriş penceresi](docs/ekranlar/giris.png) | ![Üye olurken görevin seçilmesi](docs/ekranlar/uye-ol.png) |
 
-| İlk kurulum | Kullanıcılar |
+| Üyelik onayı | Doktorun gördüğü ekran |
 | --- | --- |
-| ![İlk açılışta yönetici hesabının oluşturulması](docs/ekranlar/ilk-kurulum.png) | ![Kullanıcı hesapları](docs/ekranlar/kullanicilar.png) |
+| ![Onay bekleyen hesapların göründüğü Kullanıcılar ekranı](docs/ekranlar/kullanicilar.png) | ![Doktorun kendi randevuları](docs/ekranlar/randevularim.png) |
 
 | Randevular | Randevu verme |
 | --- | --- |
@@ -49,6 +49,7 @@ Görüntülerdeki kişiler ve kimlik numaraları uydurmadır; hastalar, doktorla
 | Muayene, reçete, hasta geçmişi | ✓ | | yalnızca kendi hastaları |
 | Yapay zekâ asistanı | ✓ | ✓ | ✓ |
 | Doktor, bölüm ve kullanıcı yönetimi | ✓ | | |
+| Üyelikleri onaylama | ✓ | | |
 
 ## Teknolojiler
 
@@ -103,9 +104,19 @@ Veritabanını elle oluşturmanız gerekmez. İlk açılışta tablolar kurulur;
 
 ### İlk giriş
 
-Hazır bir kullanıcı adı veya parola yoktur. Uygulama ilk açıldığında **İlk kurulum** penceresi çıkar; yönetici hesabını ve parolasını burada siz belirlersiniz. Danışma ve doktor hesaplarını daha sonra **Kullanıcılar** ekranından eklersiniz. Herkes kendi parolasını sağ üstteki hesap menüsünden değiştirebilir.
+Hazır bir kullanıcı adı veya parola yoktur. Uygulama ilk açıldığında **İlk kurulum** penceresi çıkar; yönetici hesabını ve parolasını burada siz belirlersiniz.
 
-Uygulamanın girişsiz ilk sürümünü kullandıysanız kayıtlarınız korunur; yeni sürüm yalnızca kullanıcı tablosunu ekler.
+![İlk açılışta yönetici hesabının oluşturulması](docs/ekranlar/ilk-kurulum.png)
+
+Herkes kendi parolasını sağ üstteki hesap menüsünden değiştirebilir. Uygulamanın önceki sürümlerini kullandıysanız kayıtlarınız ve hesaplarınız korunur.
+
+### Üye olma
+
+1. Personel, giriş penceresinde **Hesabınız yok mu? Üye olun** yazısına basar ve görevini seçer. Doktor adını listeden bulur, danışma görevlisi yazar.
+2. Yönetici, **Kullanıcılar** ekranında **Onay bekliyor** olarak görünen hesabı seçip **Onayla** düğmesine basar. Başvuruyu reddetmek için hesabı siler.
+3. Personel, belirlediği kullanıcı adı ve parolayla giriş yapar.
+
+Doktorun listede çıkması için önce **Doktorlar** ekranında kayıtlı olması gerekir. Üye olurken yönetici rolü seçilemez; yeni bir yöneticiyi yalnızca başka bir yönetici ekler. Yönetici isterse hesapları **Kullanıcılar** ekranından kendisi de açabilir; bu hesaplar onay beklemez.
 
 ### Setup dosyası oluşturma
 
@@ -131,6 +142,7 @@ dotnet ef database drop --project HospitalAutomation.DataAccess
 | Belirti | Çözüm |
 | --- | --- |
 | "appsettings.json dosyası bulunamadı" | 2. adımı uygulayın ve projeyi yeniden derleyin. |
+| "Üyeliğiniz henüz onaylanmadı" | Yöneticinin **Kullanıcılar** ekranında hesabı onaylaması gerekir. |
 | "Uygulama başlatılamadı" | SQL Server'ın çalıştığını ve bağlantı dizesindeki sunucu adını kontrol edin. LocalDB için: `sqllocaldb start MSSQLLocalDB` |
 | Parola unutuldu | Yönetici, **Kullanıcılar** ekranında hesabı düzenleyip yeni parola verebilir. Tek yöneticinin parolası unutulduysa veritabanında `DELETE FROM Users` çalıştırın: yalnızca giriş hesapları silinir ve uygulama bir sonraki açılışta yönetici hesabını yeniden oluşturur. |
 | "Gemini API anahtarı tanımlı değil" | Anahtarı `appsettings.json` dosyasına yazın veya `GEMINI_API_KEY` ortam değişkenini tanımlayıp Visual Studio'yu yeniden açın. |
@@ -153,7 +165,7 @@ dotnet ef database drop --project HospitalAutomation.DataAccess
 ```mermaid
 flowchart LR
     UI["HospitalAutomation.UI<br/>ekranlar, grafikler, raporlar"]
-    BL["HospitalAutomation.Business<br/>kurallar, giriş ve yetkiler, Gemini"]
+    BL["HospitalAutomation.Business<br/>kurallar, üyelik ve yetkiler, Gemini"]
     DA["HospitalAutomation.DataAccess<br/>EF Core, repository, örnek veriler"]
     EN["HospitalAutomation.Entities<br/>varlıklar ve doğrulama"]
     DB[("SQL Server")]
@@ -170,8 +182,8 @@ flowchart LR
 | --- | --- |
 | [HospitalAutomation.Entities](HospitalAutomation.Entities) | Varlık sınıfları, enum'lar ve alan doğrulamaları. Hiçbir pakete bağımlı değildir. |
 | [HospitalAutomation.DataAccess](HospitalAutomation.DataAccess) | `AppDbContext`, Fluent API ayarları, migration, repository sınıfları ve örnek veriler. |
-| [HospitalAutomation.Business](HospitalAutomation.Business) | Servisler, hastane kuralları, giriş ve yetkiler, merkezî hata yönetimi ve Gemini bağlantısı. |
-| [HospitalAutomation.UI](HospitalAutomation.UI) | Giriş penceresi, DevExpress ekranları, düzenleme pencereleri, grafikler, raporlar ve çizimler. |
+| [HospitalAutomation.Business](HospitalAutomation.Business) | Servisler, hastane kuralları, üyelik, giriş ve yetkiler, merkezî hata yönetimi ve Gemini bağlantısı. |
+| [HospitalAutomation.UI](HospitalAutomation.UI) | Giriş ve üyelik pencereleri, DevExpress ekranları, düzenleme pencereleri, grafikler, raporlar ve çizimler. |
 
 ER şeması, sınıf diyagramları ve OOP kavramlarının kodda nerede kullanıldığı: [docs/rapor-ozeti.md](docs/rapor-ozeti.md)
 
@@ -179,6 +191,7 @@ ER şeması, sınıf diyagramları ve OOP kavramlarının kodda nerede kullanıl
 
 - Bağlantı dizesi ve API anahtarı kodda bulunmaz. `appsettings.json` dosyası `.gitignore` içindedir; depoda yalnızca boş şablon vardır.
 - Parolalar saklanmaz; veritabanında yalnızca geri çevrilemeyen özetleri (PBKDF2, her hesap için ayrı tuz) bulunur. Kodda hazır parola yoktur.
+- Giriş ekranından yapılan üyelik tek başına erişim sağlamaz: hesap yönetici onaylayana kadar kapalıdır ve üye olurken yönetici rolü seçilemez.
 - Yetkiler ekranda ve serviste ayrı ayrı denetlenir. Doktor, başka bir doktorun randevusunu açamaz ve muayenesini değiştiremez; hasta geçmişini yalnızca kendi hastaları için görür.
 - Yetkiler uygulamanın içinde geçerlidir; veritabanına doğrudan bağlanabilen kişileri SQL Server'ın kendi izinleri sınırlar.
 - API anahtarı adres satırında değil istek başlığında gönderilir ve günlük kayıtlarında gizlenir.

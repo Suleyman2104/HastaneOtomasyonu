@@ -89,6 +89,7 @@ erDiagram
         nvarchar(100) FullName
         varchar(200) PasswordHash
         int Role "enum"
+        bit IsApproved
         datetime2(0) LastLoginAt "boş olabilir"
         datetime2(0) CreatedAt
         bit IsActive
@@ -105,7 +106,7 @@ erDiagram
 | Appointments | Hasta ile doktoru bir tarih ve saatte buluşturan randevular |
 | MedicalRecords | Randevunun muayene sonucu: tanı, doktor notları, tedavi planı, hasta özeti |
 | Prescriptions | Muayenede yazılan ilaçlar; her satır bir ilaçtır |
-| Users | Giriş hesapları: kullanıcı adı, parola özeti, rol ve doktor hesaplarında bağlı olduğu doktor |
+| Users | Giriş hesapları: kullanıcı adı, parola özeti, rol, yönetici onayı ve doktor hesaplarında bağlı olduğu doktor |
 
 ### İlişkiler
 
@@ -248,7 +249,9 @@ classDiagram
         +string PasswordHash
         +UserRole Role
         +int DoctorId
+        +bool IsApproved
         +AssignRole(role, doctorId)
+        +Approve()
         +RecordLogin(time)
     }
 
@@ -320,7 +323,10 @@ classDiagram
     class PatientService
     class DoctorService
     class DepartmentService
-    class UserService
+    class UserService {
+        +RegisterAsync(input)
+        +ApproveAsync(id)
+    }
     class AppointmentService
     class ExaminationService
     class StatisticsService
@@ -371,7 +377,7 @@ classDiagram
     EfRepository <|-- UserRepository
 ```
 
-Diyagramda yer kazanmak için her servisin kendi arayüzü (`IPatientService`, `IAppointmentService` vb.) ve özel repository arayüzleri (`IPatientRepository` vb.) gösterilmemiştir. Arayüz katmanı servisleri yalnızca bu arayüzler üzerinden tanır. `AuthenticationService` girişten önce de çalıştığı için `SecuredService` sınıfından türemez.
+Diyagramda yer kazanmak için her servisin kendi arayüzü (`IPatientService`, `IAppointmentService` vb.) ve özel repository arayüzleri (`IPatientRepository` vb.) gösterilmemiştir. Arayüz katmanı servisleri yalnızca bu arayüzler üzerinden tanır. `AuthenticationService` girişten önce de çalıştığı için `SecuredService` sınıfından türemez. `UserService` içinde de yalnızca üyelik başvurusu ve başvuruda gösterilen doktor listesi giriş yapmadan çalışır.
 
 ### Ekranlar ve raporlar
 
@@ -450,6 +456,7 @@ classDiagram
 
     EditDialog <|-- AccountDialog
     AccountDialog <|-- LoginDialog
+    AccountDialog <|-- RegisterDialog
     AccountDialog <|-- FirstAdministratorDialog
     EditDialog <|-- ChangePasswordDialog
     EditDialog <|-- AppointmentDialog
@@ -492,6 +499,7 @@ Renkli başlıklar (`ModuleBanner`) ve özet kutuları (`KpiCard`) da ortak bir 
 | Sağlık verisinin dış servise gitmesi | Hasta adı gönderilmez; metindeki kimlik numarası, telefon ve e-posta maskelenir. |
 | Ekranda gizlenen bir işlemin başka yoldan çalıştırılabilmesi | Yetki yalnızca düğmeyi gizleyerek değil, her servis çağrısından önce `SecuredService` içinde de denetlenir. Rollerin yetkileri tek tabloda (`RolePermissions`) durur. |
 | Kodda herkesin bildiği hazır bir yönetici parolası bulunması | Hazır hesap yoktur; ilk açılışta yönetici hesabını kullanıcı oluşturur. Parolanın yalnızca PBKDF2 özeti saklanır. |
+| Giriş ekranından üye olan birinin hasta kayıtlarına hemen ulaşabilmesi | Yeni hesap onaysız başlar (`User.IsApproved`) ve yönetici onaylayana kadar giriş yapamaz. Üye olurken yönetici rolü seçilemez; bu kural ekranda ve serviste ayrı ayrı uygulanır. |
 | Her ekranda ve serviste aynı kodun yinelenmesi | Ortak akış generic soyut sınıflara taşındı (`CrudService`, `CrudModule`, `CrudDialog`). |
 | Veritabanı veya yapay zekâ beklenirken ekranın donması | Tüm çağrılar `async/await` ile arka planda yapılır; yapay zekâ isteği düğmeden durdurulabilir. |
 | Önceki hastaya ait acil durum uyarısının ekranda kalması | Yeni istekte ve temizlemede sonuç alanlarının tümü sıfırlanır. |
