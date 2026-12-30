@@ -16,7 +16,9 @@ internal static class SaveErrorTranslator
         [IndexNames.DepartmentName] = "Bu adla kayıtlı bir bölüm zaten var.",
         [IndexNames.DoctorIdentityNumber] = "Bu T.C. kimlik numarasıyla kayıtlı bir doktor zaten var.",
         [IndexNames.PatientIdentityNumber] = "Bu T.C. kimlik numarasıyla kayıtlı bir hasta zaten var.",
-        [IndexNames.DoctorAppointmentSlot] = "Doktorun bu tarih ve saatte başka bir randevusu var."
+        [IndexNames.DoctorAppointmentSlot] = "Doktorun bu tarih ve saatte başka bir randevusu var.",
+        [IndexNames.Username] = "Bu kullanıcı adı başka bir hesapta kullanılıyor.",
+        [IndexNames.UserDoctor] = "Bu doktorun zaten bir kullanıcı hesabı var."
     };
 
     public static DataAccessException Translate(DbUpdateException exception)

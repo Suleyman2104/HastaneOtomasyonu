@@ -1,5 +1,6 @@
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities.Common;
 using Microsoft.Extensions.Logging;
@@ -12,8 +13,8 @@ public abstract class PersonService<TPerson, TInput> : CrudService<TPerson, TInp
     where TInput : PersonInput
 {
     protected PersonService(
-        IRepository<TPerson> repository, IAppointmentRepository appointments, ILogger logger)
-        : base(repository, logger)
+        IRepository<TPerson> repository, IAppointmentRepository appointments, IUserSession session, ILogger logger)
+        : base(repository, session, logger)
     {
         Appointments = appointments;
     }

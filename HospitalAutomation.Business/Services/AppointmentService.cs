@@ -2,6 +2,7 @@ using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities;
 using HospitalAutomation.Entities.Enums;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace HospitalAutomation.Business.Services;
 
-public sealed class AppointmentService : ServiceBase, IAppointmentService
+public sealed class AppointmentService : SecuredService, IAppointmentService
 {
     private const string RecordName = "Randevu";
 
@@ -23,8 +24,9 @@ public sealed class AppointmentService : ServiceBase, IAppointmentService
         IPatientRepository patients,
         IDoctorRepository doctors,
         TimeProvider timeProvider,
+        IUserSession session,
         ILogger<AppointmentService> logger)
-        : base(logger)
+        : base(session, logger)
     {
         _appointments = appointments;
         _patients = patients;
@@ -36,21 +38,28 @@ public sealed class AppointmentService : ServiceBase, IAppointmentService
 
     public Task<OperationResult<IReadOnlyList<Appointment>>> GetByDateRangeAsync(
         DateTime from, DateTime to, int? doctorId = null, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() =>
+        ExecuteAsync(permission: null, () =>
         {
             DateRange.EnsureValid(from, to);
-            return _appointments.GetByDateRangeAsync(from.Date, to.Date.AddDays(1), doctorId, cancellationToken);
+
+            // Doktor hangi filtreyi seçerse seçsin yalnızca kendi randevularını görür.
+            return _appointments.GetByDateRangeAsync(
+                from.Date, to.Date.AddDays(1), Session.Current?.DoctorId ?? doctorId, cancellationToken);
         });
 
     public Task<OperationResult<Appointment>> GetDetailsAsync(
         int id, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
-            await _appointments.GetWithDetailsAsync(id, cancellationToken)
-            ?? throw new RecordNotFoundException(RecordName));
+        ExecuteAsync(Permission.Examine, async () =>
+        {
+            Appointment appointment = await _appointments.GetWithDetailsAsync(id, cancellationToken)
+                                      ?? throw new RecordNotFoundException(RecordName);
+            Session.EnsureOwnAppointment(appointment);
+            return appointment;
+        });
 
     public Task<OperationResult<IReadOnlyList<DateTime>>> GetAvailableSlotsAsync(
         int doctorId, DateTime date, CancellationToken cancellationToken = default) =>
-        ExecuteAsync<IReadOnlyList<DateTime>>(async () =>
+        ExecuteAsync<IReadOnlyList<DateTime>>(Permission.ManageAppointments, async () =>
         {
             IReadOnlyList<Appointment> booked = await _appointments.GetByDateRangeAsync(
                 date.Date, date.Date.AddDays(1), doctorId, cancellationToken);
@@ -68,7 +77,7 @@ public sealed class AppointmentService : ServiceBase, IAppointmentService
 
     public Task<OperationResult<Appointment>> CreateAsync(
         AppointmentInput input, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.ManageAppointments, async () =>
         {
             var appointment = new Appointment(
                 input.PatientId, input.DoctorId, input.AppointmentDate, input.Complaint);
@@ -81,7 +90,7 @@ public sealed class AppointmentService : ServiceBase, IAppointmentService
 
     public Task<OperationResult<Appointment>> UpdateAsync(
         int id, AppointmentInput input, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.ManageAppointments, async () =>
         {
             Appointment appointment = await FindRequiredAsync(id, cancellationToken);
 
@@ -110,7 +119,7 @@ public sealed class AppointmentService : ServiceBase, IAppointmentService
         });
 
     public Task<OperationResult> CancelAsync(int id, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.ManageAppointments, async () =>
         {
             Appointment appointment = await FindRequiredAsync(id, cancellationToken);
             appointment.Cancel();
@@ -118,7 +127,7 @@ public sealed class AppointmentService : ServiceBase, IAppointmentService
         });
 
     public Task<OperationResult> MarkAsNoShowAsync(int id, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.ManageAppointments, async () =>
         {
             Appointment appointment = await FindRequiredAsync(id, cancellationToken);
             if (appointment.AppointmentDate > Now)
@@ -131,7 +140,7 @@ public sealed class AppointmentService : ServiceBase, IAppointmentService
         });
 
     public Task<OperationResult> DeleteAsync(int id, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.ManageAppointments, async () =>
         {
             Appointment appointment = await FindRequiredAsync(id, cancellationToken);
             if (appointment.Status == AppointmentStatus.Completed)

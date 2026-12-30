@@ -333,6 +333,65 @@ namespace HospitalAutomation.DataAccess.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HospitalAutomation.Entities.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int?>("DoctorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DoctorId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Users_DoctorId")
+                        .HasFilter("[DoctorId] IS NOT NULL");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Users_Username");
+
+                    b.ToTable("Users", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_DoctorId", "([Role] = 3 AND [DoctorId] IS NOT NULL) OR ([Role] <> 3 AND [DoctorId] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("HospitalAutomation.Entities.Appointment", b =>
                 {
                     b.HasOne("HospitalAutomation.Entities.Doctor", "Doctor")
@@ -383,6 +442,16 @@ namespace HospitalAutomation.DataAccess.Migrations
                         .IsRequired();
 
                     b.Navigation("MedicalRecord");
+                });
+
+            modelBuilder.Entity("HospitalAutomation.Entities.User", b =>
+                {
+                    b.HasOne("HospitalAutomation.Entities.Doctor", "Doctor")
+                        .WithOne()
+                        .HasForeignKey("HospitalAutomation.Entities.User", "DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Doctor");
                 });
 
             modelBuilder.Entity("HospitalAutomation.Entities.Appointment", b =>

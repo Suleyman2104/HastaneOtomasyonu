@@ -2,6 +2,7 @@ using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities.Common;
 using Microsoft.Extensions.Logging;
@@ -12,10 +13,11 @@ namespace HospitalAutomation.Business.Services;
 /// CRUD işlemlerinin ortak akışı. Adımların sırası burada sabittir;
 /// varlığa özel adımları (oluşturma, kural denetimi vb.) alt sınıflar doldurur.
 /// </summary>
-public abstract class CrudService<TEntity, TInput> : ServiceBase, ICrudService<TEntity, TInput>
+public abstract class CrudService<TEntity, TInput> : SecuredService, ICrudService<TEntity, TInput>
     where TEntity : BaseEntity
 {
-    protected CrudService(IRepository<TEntity> repository, ILogger logger) : base(logger)
+    protected CrudService(IRepository<TEntity> repository, IUserSession session, ILogger logger)
+        : base(session, logger)
     {
         Repository = repository;
     }
@@ -25,16 +27,22 @@ public abstract class CrudService<TEntity, TInput> : ServiceBase, ICrudService<T
     /// <summary>Mesajlarda kullanılan ad, ör. "Hasta kaydı".</summary>
     protected abstract string RecordName { get; }
 
+    /// <summary>Ekleme, düzenleme ve silme için gereken yetki.</summary>
+    protected abstract Permission ManagePermission { get; }
+
+    /// <summary>Kayıtları okumak için gereken yetki. <c>null</c> ise giriş yapan herkes okuyabilir.</summary>
+    protected virtual Permission? ViewPermission => null;
+
     public Task<OperationResult<IReadOnlyList<TEntity>>> GetAllAsync(
         bool includeInactive = false, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => Repository.GetAllAsync(includeInactive, cancellationToken));
+        ExecuteAsync(ViewPermission, () => Repository.GetAllAsync(includeInactive, cancellationToken));
 
     public Task<OperationResult<TEntity>> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => FindRequiredAsync(id, cancellationToken));
+        ExecuteAsync(ViewPermission, () => FindRequiredAsync(id, cancellationToken));
 
     public Task<OperationResult<TEntity>> CreateAsync(
         TInput input, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(ManagePermission, async () =>
         {
             TEntity entity = CreateEntity(input);
             await CheckRulesAsync(entity, cancellationToken);
@@ -46,7 +54,7 @@ public abstract class CrudService<TEntity, TInput> : ServiceBase, ICrudService<T
 
     public Task<OperationResult<TEntity>> UpdateAsync(
         int id, TInput input, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(ManagePermission, async () =>
         {
             TEntity entity = await FindRequiredAsync(id, cancellationToken);
             ApplyChanges(entity, input);
@@ -58,7 +66,7 @@ public abstract class CrudService<TEntity, TInput> : ServiceBase, ICrudService<T
 
     public Task<OperationResult<DeleteOutcome>> DeleteAsync(
         int id, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(ManagePermission, async () =>
         {
             TEntity entity = await FindRequiredAsync(id, cancellationToken);
             await EnsureCanDeleteAsync(entity, cancellationToken);
@@ -80,7 +88,7 @@ public abstract class CrudService<TEntity, TInput> : ServiceBase, ICrudService<T
         });
 
     public Task<OperationResult> RestoreAsync(int id, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(ManagePermission, async () =>
         {
             TEntity entity = await FindRequiredAsync(id, cancellationToken);
             entity.Activate();

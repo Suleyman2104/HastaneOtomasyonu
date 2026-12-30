@@ -1,6 +1,7 @@
 using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities;
 using Microsoft.Extensions.Logging;
@@ -12,13 +13,18 @@ public sealed class DepartmentService : CrudService<Department, DepartmentInput>
     private readonly IDoctorRepository _doctors;
 
     public DepartmentService(
-        IRepository<Department> departments, IDoctorRepository doctors, ILogger<DepartmentService> logger)
-        : base(departments, logger)
+        IRepository<Department> departments,
+        IDoctorRepository doctors,
+        IUserSession session,
+        ILogger<DepartmentService> logger)
+        : base(departments, session, logger)
     {
         _doctors = doctors;
     }
 
     protected override string RecordName => "Bölüm kaydı";
+
+    protected override Permission ManagePermission => Permission.ManageDepartments;
 
     protected override Department CreateEntity(DepartmentInput input) => new(input.Name, input.Description);
 

@@ -22,6 +22,8 @@ public class AppDbContext : DbContext
 
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
 
+    public DbSet<User> Users => Set<User>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Arama ve sıralamada i/İ ve ı/I harfleri Türkçe kurallarına göre eşleşir.

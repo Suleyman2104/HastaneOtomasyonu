@@ -27,9 +27,13 @@ internal static class Guard
             ? null
             : WithinLength(value.Trim(), label, maxLength, propertyName);
 
-    public static string PersonName(string? value, string label, [CallerMemberName] string propertyName = "")
+    public static string PersonName(string? value, string label, [CallerMemberName] string propertyName = "") =>
+        PersonName(value, label, EntityLimits.PersonNameMax, propertyName);
+
+    public static string PersonName(
+        string? value, string label, int maxLength, [CallerMemberName] string propertyName = "")
     {
-        string name = RequiredText(value, label, EntityLimits.PersonNameMax, propertyName).Normalize();
+        string name = RequiredText(value, label, maxLength, propertyName).Normalize();
         name = string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
         if (name.Length < EntityLimits.PersonNameMin)
@@ -45,6 +49,21 @@ internal static class Guard
         }
 
         return name;
+    }
+
+    public static string Username(string? value, [CallerMemberName] string propertyName = "")
+    {
+        string username = ValidationRules.NormalizeUsername(value);
+
+        if (!ValidationRules.IsValidUsername(username))
+        {
+            throw new EntityValidationException(
+                propertyName,
+                $"Kullanıcı adı {EntityLimits.UsernameMin}-{EntityLimits.UsernameMax} karakter olmalı; " +
+                "Türkçe karakter ve boşluk içermemelidir. Örnek: ayse.yilmaz");
+        }
+
+        return username;
     }
 
     public static string IdentityNumber(string? value, [CallerMemberName] string propertyName = "")

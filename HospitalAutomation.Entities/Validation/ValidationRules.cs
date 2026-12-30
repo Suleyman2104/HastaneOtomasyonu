@@ -17,6 +17,17 @@ public static class ValidationRules
     private static readonly Regex NationalPhonePattern =
         new(@"^(?:[2-5][0-9]{9}|850[0-9]{7})$", RegexOptions.CultureInvariant);
 
+    // Harfle başlar; harf, rakam, nokta, tire ve alt çizgi içerebilir.
+    private static readonly Regex UsernamePattern =
+        new(@"^[a-z][a-z0-9._\-]*$", RegexOptions.CultureInvariant);
+
+    /// <summary>Kullanıcı adını tek biçime getirir. Türkçe kültürde "I" harfi "ı" olacağından kültürden bağımsızdır.</summary>
+    public static string NormalizeUsername(string? value) => value?.Trim().ToLowerInvariant() ?? string.Empty;
+
+    public static bool IsValidUsername(string? value) =>
+        value is { Length: >= EntityLimits.UsernameMin and <= EntityLimits.UsernameMax }
+        && UsernamePattern.IsMatch(value);
+
     public static bool IsValidPersonName(string? value) =>
         value is not null && PersonNamePattern.IsMatch(value);
 

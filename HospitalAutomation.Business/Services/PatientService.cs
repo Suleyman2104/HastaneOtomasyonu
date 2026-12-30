@@ -2,6 +2,7 @@ using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities;
 using HospitalAutomation.Entities.Enums;
@@ -14,23 +15,40 @@ public sealed class PatientService : PersonService<Patient, PatientInput>, IPati
     private readonly IPatientRepository _patients;
 
     public PatientService(
-        IPatientRepository patients, IAppointmentRepository appointments, ILogger<PatientService> logger)
-        : base(patients, appointments, logger)
+        IPatientRepository patients,
+        IAppointmentRepository appointments,
+        IUserSession session,
+        ILogger<PatientService> logger)
+        : base(patients, appointments, session, logger)
     {
         _patients = patients;
     }
 
     protected override string RecordName => "Hasta kaydı";
 
+    protected override Permission ManagePermission => Permission.ManagePatients;
+
+    protected override Permission? ViewPermission => Permission.ManagePatients;
+
     public Task<OperationResult<IReadOnlyList<Patient>>> SearchAsync(
         string? text, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => string.IsNullOrWhiteSpace(text)
+        ExecuteAsync(ViewPermission, () => string.IsNullOrWhiteSpace(text)
             ? _patients.GetAllAsync(cancellationToken: cancellationToken)
             : _patients.SearchAsync(text, cancellationToken));
 
     public Task<OperationResult<IReadOnlyList<Appointment>>> GetHistoryAsync(
         int patientId, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => Appointments.GetPatientHistoryAsync(patientId, cancellationToken));
+        ExecuteAsync(Permission.Examine, async () =>
+        {
+            IReadOnlyList<Appointment> history =
+                await Appointments.GetPatientHistoryAsync(patientId, cancellationToken);
+
+            // Doktor, yalnızca kendisine randevusu olan hastaların geçmişini görebilir.
+            return Session.Current?.DoctorId is not { } doctorId
+                   || history.Any(appointment => appointment.DoctorId == doctorId)
+                ? history
+                : throw new AccessDeniedException("Yalnızca kendi hastalarınızın geçmişini görebilirsiniz.");
+        });
 
     protected override Patient CreateEntity(PatientInput input) =>
         new(input.FirstName, input.LastName, input.IdentityNumber, input.Phone, RequireBirthDate(input), input.Gender)

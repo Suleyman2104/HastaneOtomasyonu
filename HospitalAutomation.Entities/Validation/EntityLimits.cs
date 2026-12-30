@@ -14,6 +14,11 @@ public static class EntityLimits
     public const int AddressMax = 250;
     public const int MaxAge = 130;
 
+    public const int UsernameMin = 3;
+    public const int UsernameMax = 30;
+    public const int UserFullNameMax = 100;
+    public const int PasswordHashMax = 200;
+
     public const int DepartmentNameMax = 100;
     public const int DepartmentDescriptionMax = 500;
     public const int RoomNumberMax = 10;

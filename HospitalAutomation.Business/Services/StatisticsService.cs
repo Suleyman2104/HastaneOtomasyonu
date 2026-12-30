@@ -1,13 +1,14 @@
 using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace HospitalAutomation.Business.Services;
 
-public sealed class StatisticsService : ServiceBase, IStatisticsService
+public sealed class StatisticsService : SecuredService, IStatisticsService
 {
     private readonly IAppointmentRepository _appointments;
     private readonly IPatientRepository _patients;
@@ -19,8 +20,9 @@ public sealed class StatisticsService : ServiceBase, IStatisticsService
         IPatientRepository patients,
         IDoctorRepository doctors,
         TimeProvider timeProvider,
+        IUserSession session,
         ILogger<StatisticsService> logger)
-        : base(logger)
+        : base(session, logger)
     {
         _appointments = appointments;
         _patients = patients;
@@ -30,7 +32,7 @@ public sealed class StatisticsService : ServiceBase, IStatisticsService
 
     public Task<OperationResult<DashboardSummary>> GetDashboardAsync(
         DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.ViewStatistics, async () =>
         {
             DateRange.EnsureValid(from, to);
             DateTime start = from.Date;

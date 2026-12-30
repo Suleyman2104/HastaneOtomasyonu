@@ -2,20 +2,24 @@ using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace HospitalAutomation.Business.Services;
 
-public sealed class ExaminationService : ServiceBase, IExaminationService
+public sealed class ExaminationService : SecuredService, IExaminationService
 {
     private readonly IAppointmentRepository _appointments;
     private readonly TimeProvider _timeProvider;
 
     public ExaminationService(
-        IAppointmentRepository appointments, TimeProvider timeProvider, ILogger<ExaminationService> logger)
-        : base(logger)
+        IAppointmentRepository appointments,
+        TimeProvider timeProvider,
+        IUserSession session,
+        ILogger<ExaminationService> logger)
+        : base(session, logger)
     {
         _appointments = appointments;
         _timeProvider = timeProvider;
@@ -23,7 +27,7 @@ public sealed class ExaminationService : ServiceBase, IExaminationService
 
     public Task<OperationResult<MedicalRecord>> CompleteAsync(
         int appointmentId, ExaminationInput input, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.Examine, async () =>
         {
             Appointment appointment = await FindAppointmentAsync(appointmentId, cancellationToken);
             if (appointment.AppointmentDate.Date > _timeProvider.GetLocalNow().Date)
@@ -42,7 +46,7 @@ public sealed class ExaminationService : ServiceBase, IExaminationService
 
     public Task<OperationResult<MedicalRecord>> UpdateAsync(
         int appointmentId, ExaminationInput input, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.Examine, async () =>
         {
             Appointment appointment = await FindAppointmentAsync(appointmentId, cancellationToken);
             MedicalRecord record = appointment.MedicalRecord ?? throw new RecordNotFoundException("Muayene kaydı");
@@ -58,7 +62,7 @@ public sealed class ExaminationService : ServiceBase, IExaminationService
         });
 
     public Task<OperationResult> DeleteAsync(int appointmentId, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.Examine, async () =>
         {
             Appointment appointment = await FindAppointmentAsync(appointmentId, cancellationToken);
             appointment.RemoveMedicalRecord();
@@ -98,6 +102,11 @@ public sealed class ExaminationService : ServiceBase, IExaminationService
         }
     }
 
-    private async Task<Appointment> FindAppointmentAsync(int id, CancellationToken cancellationToken) =>
-        await _appointments.GetWithDetailsAsync(id, cancellationToken) ?? throw new RecordNotFoundException("Randevu");
+    private async Task<Appointment> FindAppointmentAsync(int id, CancellationToken cancellationToken)
+    {
+        Appointment appointment = await _appointments.GetWithDetailsAsync(id, cancellationToken)
+                                  ?? throw new RecordNotFoundException("Randevu");
+        Session.EnsureOwnAppointment(appointment);
+        return appointment;
+    }
 }

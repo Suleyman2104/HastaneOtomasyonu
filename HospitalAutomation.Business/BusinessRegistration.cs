@@ -1,5 +1,6 @@
 using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Ai;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.Business.Services;
 using HospitalAutomation.DataAccess;
 using HospitalAutomation.DataAccess.Seeding;
@@ -26,6 +27,12 @@ public static class BusinessRegistration
         services.AddDataAccess(connectionString);
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
+
+        // Oturum, işlem başına açılan kapsamlardan bağımsız olarak uygulama boyunca yaşar.
+        services.AddSingleton<UserSession>();
+        services.AddSingleton<IUserSession>(provider => provider.GetRequiredService<UserSession>());
+        services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<IUserService, UserService>();
 
         services.AddScoped<IDepartmentService, DepartmentService>();
         services.AddScoped<IDoctorService, DoctorService>();

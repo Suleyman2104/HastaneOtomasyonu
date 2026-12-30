@@ -2,6 +2,7 @@ using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities;
 using HospitalAutomation.Entities.Enums;
@@ -13,23 +14,29 @@ public sealed class DoctorService : PersonService<Doctor, DoctorInput>, IDoctorS
 {
     private readonly IDoctorRepository _doctors;
     private readonly IRepository<Department> _departments;
+    private readonly IUserRepository _users;
 
     public DoctorService(
         IDoctorRepository doctors,
         IRepository<Department> departments,
         IAppointmentRepository appointments,
+        IUserRepository users,
+        IUserSession session,
         ILogger<DoctorService> logger)
-        : base(doctors, appointments, logger)
+        : base(doctors, appointments, session, logger)
     {
         _doctors = doctors;
         _departments = departments;
+        _users = users;
     }
 
     protected override string RecordName => "Doktor kaydı";
 
+    protected override Permission ManagePermission => Permission.ManageDoctors;
+
     public Task<OperationResult<IReadOnlyList<Doctor>>> GetByDepartmentAsync(
         int departmentId, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => _doctors.GetByDepartmentAsync(departmentId, cancellationToken));
+        ExecuteAsync(ViewPermission, () => _doctors.GetByDepartmentAsync(departmentId, cancellationToken));
 
     protected override Doctor CreateEntity(DoctorInput input) =>
         new(input.FirstName, input.LastName, input.IdentityNumber, input.Phone, input.Title, input.DepartmentId)
@@ -63,6 +70,8 @@ public sealed class DoctorService : PersonService<Doctor, DoctorInput>, IDoctorS
             appointment => appointment.DoctorId == personId && appointment.Status == AppointmentStatus.Scheduled,
             cancellationToken);
 
-    protected override Task<bool> HasHistoryAsync(Doctor entity, CancellationToken cancellationToken) =>
-        Appointments.AnyAsync(appointment => appointment.DoctorId == entity.Id, cancellationToken);
+    /// <summary>Kullanıcı hesabı olan doktor da silinmez, pasife alınır; böylece hesabıyla giriş yapamaz.</summary>
+    protected override async Task<bool> HasHistoryAsync(Doctor entity, CancellationToken cancellationToken) =>
+        await Appointments.AnyAsync(appointment => appointment.DoctorId == entity.Id, cancellationToken)
+        || await _users.AnyAsync(user => user.DoctorId == entity.Id, cancellationToken);
 }

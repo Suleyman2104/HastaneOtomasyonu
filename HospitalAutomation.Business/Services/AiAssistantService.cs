@@ -6,6 +6,7 @@ using HospitalAutomation.Business.Ai;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Exceptions;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.DataAccess.Repositories.Abstract;
 using HospitalAutomation.Entities;
 using HospitalAutomation.Entities.Enums;
@@ -14,7 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace HospitalAutomation.Business.Services;
 
-public sealed class AiAssistantService : ServiceBase, IAiAssistantService
+public sealed class AiAssistantService : SecuredService, IAiAssistantService
 {
     private const int MinComplaintLength = 10;
 
@@ -62,8 +63,11 @@ public sealed class AiAssistantService : ServiceBase, IAiAssistantService
     private readonly IRepository<Department> _departments;
 
     public AiAssistantService(
-        ITextGenerator textGenerator, IRepository<Department> departments, ILogger<AiAssistantService> logger)
-        : base(logger)
+        ITextGenerator textGenerator,
+        IRepository<Department> departments,
+        IUserSession session,
+        ILogger<AiAssistantService> logger)
+        : base(session, logger)
     {
         _textGenerator = textGenerator;
         _departments = departments;
@@ -71,7 +75,7 @@ public sealed class AiAssistantService : ServiceBase, IAiAssistantService
 
     public Task<OperationResult<DepartmentSuggestion>> SuggestDepartmentAsync(
         SymptomInput input, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.UseAiAssistant, async () =>
         {
             ValidateComplaint(input.Complaint);
 
@@ -92,7 +96,7 @@ public sealed class AiAssistantService : ServiceBase, IAiAssistantService
 
     public Task<OperationResult<string>> CreatePatientSummaryAsync(
         ExaminationInput examination, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(async () =>
+        ExecuteAsync(Permission.UseAiAssistant, async () =>
         {
             if (string.IsNullOrWhiteSpace(examination.DoctorNotes))
             {
