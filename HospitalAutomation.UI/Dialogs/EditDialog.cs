@@ -17,14 +17,24 @@ public abstract class EditDialog : XtraForm
 {
     private readonly DXErrorProvider _errors = new();
     private readonly Dictionary<string, BaseEdit> _editors = [];
-    private readonly SimpleButton _saveButton = new() { Text = "Kaydet", Size = new Size(110, 32) };
-    private readonly SimpleButton _cancelButton = new() { Text = "Vazgeç", Size = new Size(110, 32) };
+    private readonly SimpleButton _saveButton = new() { Size = new Size(120, 32) };
+    private readonly SimpleButton _cancelButton = new() { Size = new Size(110, 32) };
     private bool _isBusy;
     private bool _isDirty;
 
-    protected EditDialog(ServiceRunner services, string title, Size size)
+    /// <param name="services">Servis çağrılarını yapan yardımcı.</param>
+    /// <param name="theme">Üstteki renkli başlığın teması; <c>null</c> ise başlık gösterilmez.</param>
+    /// <param name="title">Pencere adı.</param>
+    /// <param name="size">Başlık dışındaki içeriğin boyutu.</param>
+    /// <param name="saveCaption">Ana düğmenin adı.</param>
+    /// <param name="cancelCaption">Kapatma düğmesinin adı.</param>
+    protected EditDialog(
+        ServiceRunner services, ModuleTheme? theme, string title, Size size,
+        string saveCaption = "Kaydet", string cancelCaption = "Vazgeç")
     {
         Services = services;
+        _saveButton.Text = saveCaption;
+        _cancelButton.Text = cancelCaption;
 
         AutoScaleMode = AutoScaleMode.None;
         Text = title;
@@ -53,6 +63,13 @@ public abstract class EditDialog : XtraForm
         Controls.Add(FormLayout);
         Controls.Add(buttons);
 
+        if (theme is not null)
+        {
+            var banner = ModuleBanner.ForDialog(theme, title);
+            ClientSize = new Size(size.Width, size.Height + banner.Height);
+            Controls.Add(banner);
+        }
+
         AcceptButton = _saveButton;
         CancelButton = _cancelButton;
         _cancelButton.DialogResult = DialogResult.Cancel;
@@ -62,6 +79,9 @@ public abstract class EditDialog : XtraForm
     protected ServiceRunner Services { get; }
 
     protected LayoutControl FormLayout { get; }
+
+    /// <summary>Değişiklik varken pencere kapatılırsa kullanıcıya sorulup sorulmayacağı.</summary>
+    protected virtual bool ConfirmsUnsavedChanges => true;
 
     /// <summary>Kaydetme işini yapar. Başarısızlık nedeni sonuçla birlikte döner.</summary>
     protected abstract Task<OperationResult> SaveAsync();
@@ -94,7 +114,8 @@ public abstract class EditDialog : XtraForm
         {
             e.Cancel = true;
         }
-        else if (DialogResult != DialogResult.OK && _isDirty && !Messages.Confirm(this, "Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?"))
+        else if (DialogResult != DialogResult.OK && _isDirty && ConfirmsUnsavedChanges
+                 && !Messages.Confirm(this, "Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?"))
         {
             e.Cancel = true;
         }

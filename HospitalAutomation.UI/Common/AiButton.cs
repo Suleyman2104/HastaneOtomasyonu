@@ -16,6 +16,7 @@ public sealed class AiButton : SimpleButton
         Text = caption;
         ImageOptions.SvgImage = Icons.Idea;
         ImageOptions.SvgImageSize = new Size(18, 18);
+        ImageOptions.ImageToTextAlignment = ImageAlignToText.LeftCenter;
     }
 
     protected override async void OnClick(EventArgs e)

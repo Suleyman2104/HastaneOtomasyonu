@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.UI.Common;
 
 namespace HospitalAutomation.UI.Modules;
@@ -10,6 +11,7 @@ namespace HospitalAutomation.UI.Modules;
 public abstract class ModuleControl : XtraUserControl
 {
     private readonly List<ModuleActionGroup> _actionGroups = [];
+    private ModuleBanner? _banner;
 
     protected ModuleControl(ServiceRunner services)
     {
@@ -19,10 +21,15 @@ public abstract class ModuleControl : XtraUserControl
         Padding = new Padding(10);
     }
 
-    /// <summary>Komutların açık/kapalı durumu veya durum çubuğu metni değişmiş olabilir.</summary>
+    /// <summary>Komutların açık/kapalı durumu veya ekrandaki bilgi metinleri değişmiş olabilir.</summary>
     public event EventHandler? StateChanged;
 
     public abstract string Title { get; }
+
+    public abstract ModuleTheme Theme { get; }
+
+    /// <summary>Ekranı açabilmek için gereken yetki. <c>null</c> ise her kullanıcı açabilir.</summary>
+    public virtual Permission? RequiredPermission => null;
 
     public virtual string StatusText => string.Empty;
 
@@ -30,11 +37,19 @@ public abstract class ModuleControl : XtraUserControl
 
     protected ServiceRunner Services { get; }
 
+    /// <summary>Renkli başlıkta ekran adının altında görünen bilgi.</summary>
+    protected virtual string Description => StatusText;
+
     /// <summary>Verileri yeniden yükler. Modül her açıldığında çağrılır.</summary>
     public abstract Task RefreshAsync();
 
     protected override void OnLoad(EventArgs e)
     {
+        // En son eklenen denetim en üste yerleşir; başlık, alt sınıfların denetimlerinden sonra eklenmelidir
+        _banner = ModuleBanner.ForScreen(Theme, Title);
+        _banner.Description = Description;
+        Controls.Add(_banner);
+
         this.ScaleToScreen();
         base.OnLoad(e);
     }
@@ -42,5 +57,13 @@ public abstract class ModuleControl : XtraUserControl
     protected void AddActions(string caption, params ModuleAction[] actions) =>
         _actionGroups.Add(new ModuleActionGroup(caption, actions));
 
-    protected void NotifyStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
+    protected void NotifyStateChanged()
+    {
+        if (_banner is not null)
+        {
+            _banner.Description = Description;
+        }
+
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
 }

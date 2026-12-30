@@ -9,7 +9,7 @@ using HospitalAutomation.UI.Dialogs;
 namespace HospitalAutomation.UI.Modules;
 
 /// <summary>
-/// Bölüm, doktor ve hasta ekranlarının ortak ekleme, düzenleme, silme ve geri getirme akışı.
+/// Hasta, doktor, bölüm ve kullanıcı ekranlarının ortak ekleme, düzenleme, silme ve geri getirme akışı.
 /// Alt sınıflar yalnızca sütunları ve düzenleme penceresini belirler.
 /// </summary>
 public abstract class CrudModule<TService, TEntity, TInput> : ListModule<TEntity>
@@ -37,6 +37,8 @@ public abstract class CrudModule<TService, TEntity, TInput> : ListModule<TEntity
             });
     }
 
+    protected int ActiveCount => Grid.Rows.Count(entity => entity.IsActive);
+
     protected bool HasActiveSelection => SelectedRow is { IsActive: true };
 
     protected abstract CrudDialog<TService, TEntity, TInput> CreateDialog(TEntity? entity);
@@ -51,7 +53,7 @@ public abstract class CrudModule<TService, TEntity, TInput> : ListModule<TEntity
         HasActiveSelection ? OpenDialogAsync(SelectedRow) : Task.CompletedTask;
 
     protected void AddStatusColumn() =>
-        Grid.AddColumn("Kayıt", entity => entity.IsActive ? "Aktif" : "Pasif", 60);
+        Grid.AddBadgeColumn("Kayıt", entity => entity.IsActive ? "Aktif" : "Pasif", Badge.For, 70);
 
     private async Task OpenDialogAsync(TEntity? entity)
     {

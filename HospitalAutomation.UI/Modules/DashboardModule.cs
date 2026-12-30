@@ -5,6 +5,7 @@ using DevExpress.XtraEditors;
 using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.UI.Common;
 using HospitalAutomation.UI.Reports;
 
@@ -14,22 +15,25 @@ namespace HospitalAutomation.UI.Modules;
 public sealed class DashboardModule : ModuleControl
 {
     private const int DefaultDays = 30;
-    private const int MinContentHeight = 540;
+    private const int MinContentHeight = 460;
 
-    private readonly KpiCard _patients = new("Kayıtlı hasta");
-    private readonly KpiCard _doctors = new("Görevli doktor");
-    private readonly KpiCard _today = new("Bugünkü randevu");
-    private readonly KpiCard _upcoming = new("Bekleyen randevu");
+    private readonly KpiCard _patients = new("Kayıtlı hasta", ModuleTheme.Patients);
+    private readonly KpiCard _doctors = new("Görevli doktor", ModuleTheme.Doctors);
+    private readonly KpiCard _today = new("Bugünkü randevu", ModuleTheme.Appointments);
+    private readonly KpiCard _upcoming = new("Bekleyen randevu", ModuleTheme.Departments, "module-waiting");
     private readonly DateEdit _from = Editors.CreateDate(DateTime.Today.AddDays(1 - DefaultDays));
     private readonly DateEdit _to = Editors.CreateDate(DateTime.Today);
     private readonly ChartControl _dailyChart = CreateChart();
     private readonly ChartControl _departmentChart = CreateChart();
     private readonly ChartControl _statusChart = CreateChart();
+    private readonly IUserSession _session;
     private DashboardSummary? _summary;
     private int _loadVersion;
 
-    public DashboardModule(ServiceRunner services) : base(services)
+    public DashboardModule(ServiceRunner services, IUserSession session) : base(services)
     {
+        _session = session;
+
         TablePanel layout = BuildLayout();
         var scroller = new XtraScrollableControl { Dock = DockStyle.Fill };
         scroller.Controls.Add(layout);
@@ -54,9 +58,16 @@ public sealed class DashboardModule : ModuleControl
 
     public override string Title => "Genel Bakış";
 
+    public override ModuleTheme Theme => ModuleTheme.Dashboard;
+
+    public override Permission? RequiredPermission => Permission.ViewStatistics;
+
     public override string StatusText => _summary is null
         ? string.Empty
         : $"Seçili dönemde {_summary.AppointmentsByStatus.Values.Sum()} randevu";
+
+    protected override string Description =>
+        $"{GetGreeting()}, {_session.Current?.FullName}. Bugün {DateTime.Today:d MMMM yyyy dddd}.";
 
     public override async Task RefreshAsync()
     {
@@ -83,6 +94,13 @@ public sealed class DashboardModule : ModuleControl
         NotifyStateChanged();
     }
 
+    private static string GetGreeting() => DateTime.Now.Hour switch
+    {
+        >= 5 and < 12 => "Günaydın",
+        >= 12 and < 18 => "İyi günler",
+        _ => "İyi akşamlar"
+    };
+
     private TablePanel BuildLayout()
     {
         var filters = new StackPanel { Dock = DockStyle.Fill, LayoutDirection = StackPanelLayoutDirection.LeftToRight };
@@ -93,8 +111,8 @@ public sealed class DashboardModule : ModuleControl
         filters.Controls.Add(_to);
 
         var layout = new TablePanel { Dock = DockStyle.Top };
-        layout.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Absolute, 92F));
-        layout.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Absolute, 46F));
+        layout.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Absolute, 86F));
+        layout.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Absolute, 42F));
         layout.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Relative, 42F));
         layout.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Relative, 58F));
 

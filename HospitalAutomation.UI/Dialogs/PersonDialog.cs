@@ -20,8 +20,9 @@ public abstract class PersonDialog<TService, TEntity, TInput> : CrudDialog<TServ
     private readonly TextEdit _phone = Editors.CreateDigits(EntityLimits.PhoneLength, "05xxxxxxxxx");
     private readonly TextEdit _email = Editors.CreateText(EntityLimits.EmailMax, "isteğe bağlı");
 
-    protected PersonDialog(ServiceRunner services, string entityName, TEntity? person, Size size)
-        : base(services, entityName, person, size)
+    protected PersonDialog(
+        ServiceRunner services, ModuleTheme theme, string entityName, TEntity? person, Size size)
+        : base(services, theme, entityName, person, size)
     {
         if (person is not null)
         {

@@ -33,7 +33,7 @@ public sealed class ExaminationDialog : EditDialog
     /// <param name="services">Servis çağrılarını yapan yardımcı.</param>
     /// <param name="appointment">Hasta, doktor ve varsa muayene kaydıyla birlikte yüklenmiş randevu.</param>
     public ExaminationDialog(ServiceRunner services, Appointment appointment)
-        : base(services, $"Muayene - {appointment.Patient?.FullName}", new Size(980, 680))
+        : base(services, ModuleTheme.Doctors, $"Muayene - {appointment.Patient?.FullName}", new Size(980, 680))
     {
         _appointment = appointment;
 

@@ -1,10 +1,9 @@
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraGrid.Columns;
-using DevExpress.XtraGrid.Views.Base;
 using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.Entities;
 using HospitalAutomation.Entities.Enums;
 using HospitalAutomation.UI.Common;
@@ -19,41 +18,59 @@ public sealed class AppointmentModule : ListModule<Appointment>
     private readonly DateEdit _from = Editors.CreateDate();
     private readonly DateEdit _to = Editors.CreateDate();
     private readonly LookUpEdit _doctor = Editors.CreateLookup("Tüm doktorlar");
-    private readonly GridColumn _statusColumn;
+    private readonly IUserSession _session;
     private bool _isChangingRange;
 
-    public AppointmentModule(ServiceRunner services) : base(services)
+    public AppointmentModule(ServiceRunner services, IUserSession session) : base(services)
     {
+        _session = session;
+
         Grid.AddColumn("Tarih", appointment => appointment.AppointmentDate.Date, 110, "dd.MM.yyyy ddd");
         Grid.AddColumn("Saat", appointment => appointment.AppointmentDate.ToString("HH:mm"), 50);
-        Grid.AddColumn("Hasta", appointment => appointment.Patient?.FullName, 160);
-        Grid.AddColumn("Doktor", appointment => appointment.Doctor?.DisplayName, 200);
-        Grid.AddColumn("Bölüm", appointment => appointment.Doctor?.Department?.Name, 170);
+        Grid.AddPersonColumn("Hasta", appointment => appointment.Patient?.FullName,
+            appointment => appointment.Patient is { } patient ? Avatars.For(patient) : null, 180);
+
+        // Doktor yalnızca kendi randevularını gördüğü için bu iki sütun ona bir bilgi vermez
+        if (!IsDoctor)
+        {
+            Grid.AddColumn("Doktor", appointment => appointment.Doctor?.DisplayName, 200);
+            Grid.AddBadgeColumn("Bölüm", appointment => appointment.Doctor?.Department?.Name,
+                appointment => Badge.ForDepartment(appointment.Doctor?.Department), 210);
+        }
+
         Grid.AddColumn("Şikâyet", appointment => appointment.Complaint, 260);
-        _statusColumn = Grid.AddColumn("Durum", appointment => appointment.Status.GetDisplayName(), 120);
-        Grid.View.CustomDrawCell += DrawStatusMarker;
+        Grid.AddBadgeColumn("Durum", appointment => appointment.Status.GetDisplayName(),
+            appointment => Badge.For(appointment.Status), 130);
 
         BuildFilterPanel();
 
         AddActions("Randevu",
-            new ModuleAction("Yeni", Icons.Add, CreateAsync) { Shortcut = Keys.Control | Keys.N },
+            new ModuleAction("Yeni", Icons.Add, CreateAsync)
+            {
+                RequiredPermission = Permission.ManageAppointments,
+                Shortcut = Keys.Control | Keys.N
+            },
             new ModuleAction("Düzenle", Icons.Edit, EditAsync)
             {
+                RequiredPermission = Permission.ManageAppointments,
                 Shortcut = Keys.Control | Keys.E,
                 CanExecute = () => HasStatus(AppointmentStatus.Scheduled)
             },
             new ModuleAction("Sil", Icons.Delete, DeleteAsync)
             {
+                RequiredPermission = Permission.ManageAppointments,
                 CanExecute = () => SelectedRow is not null && !HasStatus(AppointmentStatus.Completed)
             });
 
         AddActions("Durum",
             new ModuleAction("İptal Et", Icons.Cancel, CancelAsync)
             {
+                RequiredPermission = Permission.ManageAppointments,
                 CanExecute = () => HasStatus(AppointmentStatus.Scheduled)
             },
             new ModuleAction("Hasta Gelmedi", Icons.Absent, MarkAsNoShowAsync)
             {
+                RequiredPermission = Permission.ManageAppointments,
                 CanExecute = () =>
                     HasStatus(AppointmentStatus.Scheduled) && SelectedRow!.AppointmentDate <= DateTime.Now
             });
@@ -61,20 +78,46 @@ public sealed class AppointmentModule : ListModule<Appointment>
         AddActions("Muayene",
             new ModuleAction("Muayene", Icons.Examination, OpenExaminationAsync)
             {
+                RequiredPermission = Permission.Examine,
                 Shortcut = Keys.Control | Keys.M,
                 CanExecute = () => CanOpenExamination
             },
             new ModuleAction("Reçete Yazdır", Icons.Prescription, PrintPrescriptionAsync)
             {
+                RequiredPermission = Permission.Examine,
                 CanExecute = () => HasStatus(AppointmentStatus.Completed)
+            },
+            new ModuleAction("Hasta Geçmişi", Icons.History, ShowPatientHistoryAsync)
+            {
+                RequiredPermission = Permission.Examine,
+                CanExecute = () => SelectedRow is not null
             },
             new ModuleAction("Muayeneyi Sil", Icons.Delete, DeleteExaminationAsync)
             {
+                RequiredPermission = Permission.Examine,
                 CanExecute = () => HasStatus(AppointmentStatus.Completed)
             });
     }
 
-    public override string Title => "Randevular";
+    public override string Title => IsDoctor ? "Randevularım" : "Randevular";
+
+    public override ModuleTheme Theme => ModuleTheme.Appointments;
+
+    protected override string Description
+    {
+        get
+        {
+            int today = Grid.Rows.Count(appointment =>
+                appointment.AppointmentDate.Date == DateTime.Today && appointment.Status != AppointmentStatus.Cancelled);
+            int scheduled = Grid.Rows.Count(appointment => appointment.Status == AppointmentStatus.Scheduled);
+            string todayText = _from.DateTime <= DateTime.Today && DateTime.Today <= _to.DateTime
+                ? $", {today} tanesi bugün"
+                : string.Empty;
+            return $"Seçili tarihlerde {Grid.Rows.Count} randevu{todayText}, {scheduled} tanesi bekliyor";
+        }
+    }
+
+    private bool IsDoctor => _session.Current?.Role == UserRole.Doctor;
 
     private bool CanOpenExamination =>
         HasStatus(AppointmentStatus.Completed) ||
@@ -82,7 +125,11 @@ public sealed class AppointmentModule : ListModule<Appointment>
 
     public override async Task RefreshAsync()
     {
-        await LoadDoctorsAsync();
+        if (!IsDoctor)
+        {
+            await LoadDoctorsAsync();
+        }
+
         await ReloadAsync();
     }
 
@@ -96,12 +143,14 @@ public sealed class AppointmentModule : ListModule<Appointment>
 
     protected override Task OnRowActivatedAsync()
     {
-        if (CanOpenExamination)
+        if (CanOpenExamination && _session.Can(Permission.Examine))
         {
             return OpenExaminationAsync();
         }
 
-        return HasStatus(AppointmentStatus.Scheduled) ? EditAsync() : Task.CompletedTask;
+        return HasStatus(AppointmentStatus.Scheduled) && _session.Can(Permission.ManageAppointments)
+            ? EditAsync()
+            : Task.CompletedTask;
     }
 
     private void BuildFilterPanel()
@@ -124,7 +173,10 @@ public sealed class AppointmentModule : ListModule<Appointment>
         FilterPanel.Controls.Add(_from);
         FilterPanel.Controls.Add(new LabelControl { Text = "-" });
         FilterPanel.Controls.Add(_to);
-        FilterPanel.Controls.Add(_doctor);
+        if (!IsDoctor)
+        {
+            FilterPanel.Controls.Add(_doctor);
+        }
 
         (_from.DateTime, _to.DateTime) = GetCurrentWeek();
         _from.EditValueChanged += OnFilterChanged;
@@ -180,24 +232,6 @@ public sealed class AppointmentModule : ListModule<Appointment>
 
     private bool HasStatus(AppointmentStatus status) => SelectedRow?.Status == status;
 
-    /// <summary>Durum adının önüne renkli bir işaret çizer. Anlam yalnızca renge bağlı kalmasın diye ad da yazılır.</summary>
-    private void DrawStatusMarker(object sender, RowCellCustomDrawEventArgs e)
-    {
-        if (e.Column != _statusColumn || Grid.View.GetRow(e.RowHandle) is not Appointment appointment)
-        {
-            return;
-        }
-
-        int size = e.Bounds.Height / 3;
-        var marker = new Rectangle(e.Bounds.X + size / 2, e.Bounds.Y + (e.Bounds.Height - size) / 2, size, size);
-        var text = Rectangle.FromLTRB(marker.Right + size / 2, e.Bounds.Top, e.Bounds.Right, e.Bounds.Bottom);
-
-        e.Appearance.FillRectangle(e.Cache, e.Bounds);
-        e.Cache.FillEllipse(e.Cache.GetSolidBrush(StatusColors.Get(appointment.Status)), marker);
-        e.Appearance.DrawString(e.Cache, e.DisplayText, text);
-        e.Handled = true;
-    }
-
     private Task CreateAsync() => OpenAppointmentAsync(new AppointmentDialog(Services, new AppointmentDraft()));
 
     private Task EditAsync() =>
@@ -238,6 +272,11 @@ public sealed class AppointmentModule : ListModule<Appointment>
             await ReloadAsync();
         }
     }
+
+    private Task ShowPatientHistoryAsync() =>
+        SelectedRow?.Patient is { } patient
+            ? PatientHistoryReport.ShowAsync(this, Services, patient)
+            : Task.CompletedTask;
 
     private async Task PrintPrescriptionAsync()
     {

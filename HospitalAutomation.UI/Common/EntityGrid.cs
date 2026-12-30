@@ -4,7 +4,9 @@ using DevExpress.Utils;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Base;
+using DevExpress.XtraEditors.ViewInfo;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraGrid.Views.Grid.ViewInfo;
 using DevExpress.XtraPrinting;
 using HospitalAutomation.Entities.Common;
 
@@ -16,7 +18,12 @@ namespace HospitalAutomation.UI.Common;
 /// </summary>
 public sealed class EntityGrid<TRow> : GridControl where TRow : BaseEntity
 {
+    private const int RowHeight = 30;
+    private const int AvatarSize = 24;
+
     private readonly Dictionary<GridColumn, Func<TRow, object?>> _columnValues = [];
+    private readonly Dictionary<GridColumn, Func<TRow, string?>> _avatars = [];
+    private readonly Dictionary<GridColumn, Func<TRow, Badge?>> _badges = [];
 
     public EntityGrid()
     {
@@ -34,8 +41,10 @@ public sealed class EntityGrid<TRow> : GridControl where TRow : BaseEntity
         View.OptionsFind.AlwaysVisible = true;
         View.OptionsFind.ShowCloseButton = false;
         View.OptionsPrint.AutoWidth = true;
+        View.RowHeight = RowHeight;
 
         View.CustomUnboundColumnData += OnColumnValueNeeded;
+        View.CustomDrawCell += OnDrawCell;
         View.FocusedRowObjectChanged += (_, _) => SelectionChanged?.Invoke(this, EventArgs.Empty);
         View.RowStyle += OnRowStyle;
         View.DoubleClick += OnDoubleClick;
@@ -49,6 +58,9 @@ public sealed class EntityGrid<TRow> : GridControl where TRow : BaseEntity
     public event EventHandler? RowActivated;
 
     public GridView View { get; }
+
+    /// <summary>Listedeki tüm kayıtlar; arama kutusundan etkilenmez.</summary>
+    public IReadOnlyList<TRow> Rows { get; private set; } = [];
 
     public TRow? SelectedRow => View.GetFocusedRow() as TRow;
 
@@ -75,11 +87,27 @@ public sealed class EntityGrid<TRow> : GridControl where TRow : BaseEntity
         return column;
     }
 
+    /// <summary>Adın önünde kişinin küçük çizimini gösteren sütun ekler.</summary>
+    public GridColumn AddPersonColumn(string caption, Func<TRow, string?> name, Func<TRow, string?> avatar, int width)
+    {
+        GridColumn column = AddColumn(caption, name, width);
+        _avatars.Add(column, avatar);
+        return column;
+    }
+
+    /// <summary>Değeri renkli etiket içinde gösteren sütun ekler.</summary>
+    public GridColumn AddBadgeColumn(string caption, Func<TRow, string?> text, Func<TRow, Badge?> badge, int width)
+    {
+        GridColumn column = AddColumn(caption, text, width);
+        _badges.Add(column, badge);
+        return column;
+    }
+
     /// <summary>Listeyi yeniler. Verilen kayıt, yoksa önceden seçili olan kayıt seçili kalır.</summary>
     public void SetRows(IReadOnlyList<TRow> rows, int? selectedId = null)
     {
         selectedId ??= SelectedRow?.Id;
-        DataSource = rows;
+        DataSource = Rows = rows;
 
         int index = rows.ToList().FindIndex(row => row.Id == selectedId);
         if (index >= 0)
@@ -112,6 +140,30 @@ public sealed class EntityGrid<TRow> : GridControl where TRow : BaseEntity
     {
         using PrintableComponentLink link = CreatePrintLink(title);
         link.ShowRibbonPreviewDialog(UserLookAndFeel.Default);
+    }
+
+    private void OnDrawCell(object sender, RowCellCustomDrawEventArgs e)
+    {
+        if (View.GetRow(e.RowHandle) is not TRow row)
+        {
+            return;
+        }
+
+        if (_badges.TryGetValue(e.Column, out Func<TRow, Badge?>? getBadge) && getBadge(row) is { } badge)
+        {
+            e.Appearance.FillRectangle(e.Cache, e.Bounds);
+            badge.Draw(e.Cache, e.Bounds, e.DisplayText, e.Appearance);
+            e.Handled = true;
+        }
+        else if (_avatars.TryGetValue(e.Column, out Func<TRow, string?>? getAvatar)
+                 && getAvatar(row) is { } avatar
+                 && e.Cell is GridCellInfo { ViewInfo: TextEditViewInfo textInfo })
+        {
+            // Metni DevExpress çizmeye devam eder; böylece aranan sözcük işaretli görünür
+            int size = LogicalToDeviceUnits(AvatarSize);
+            textInfo.ContextImage = Drawings.Render(avatar, new Size(size, size), rightGap: size / 5);
+            textInfo.CalcViewInfo();
+        }
     }
 
     private void OnColumnValueNeeded(object sender, CustomColumnDataEventArgs e)

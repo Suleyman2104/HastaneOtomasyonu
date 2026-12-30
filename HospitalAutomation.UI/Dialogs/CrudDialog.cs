@@ -7,8 +7,8 @@ namespace HospitalAutomation.UI.Dialogs;
 
 /// <summary>Kayıt ekleme ve düzenlemede ortak pencere. Kayıt verilmezse ekleme, verilirse düzenleme yapar.</summary>
 public abstract class CrudDialog<TService, TEntity, TInput>(
-    ServiceRunner services, string entityName, TEntity? entity, Size size)
-    : EditDialog(services, entity is null ? $"Yeni {entityName}" : $"{entityName} Düzenle", size)
+    ServiceRunner services, ModuleTheme theme, string entityName, TEntity? entity, Size size)
+    : EditDialog(services, theme, entity is null ? $"Yeni {entityName}" : $"{entityName} Düzenle", size)
     where TService : class, ICrudService<TEntity, TInput>
     where TEntity : BaseEntity
 {

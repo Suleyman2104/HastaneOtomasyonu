@@ -1,6 +1,6 @@
 using HospitalAutomation.Business.Abstract;
-using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.Entities;
 using HospitalAutomation.Entities.Enums;
 using HospitalAutomation.UI.Common;
@@ -13,7 +13,7 @@ public sealed class PatientModule : CrudModule<IPatientService, Patient, Patient
 {
     public PatientModule(ServiceRunner services) : base(services)
     {
-        Grid.AddColumn("Ad soyad", patient => patient.FullName, 180);
+        Grid.AddPersonColumn("Ad soyad", patient => patient.FullName, Avatars.For, 200);
         Grid.AddColumn("T.C. kimlik no", patient => patient.IdentityNumber, 110);
         Grid.AddColumn("Yaş", patient => patient.Age, 50);
         Grid.AddColumn("Cinsiyet", patient => patient.Gender.GetDisplayName(), 90);
@@ -29,11 +29,25 @@ public sealed class PatientModule : CrudModule<IPatientService, Patient, Patient
             },
             new ModuleAction("Hasta Geçmişi", Icons.History, ShowHistoryAsync)
             {
+                RequiredPermission = Permission.Examine,
                 CanExecute = () => SelectedRow is not null
             });
     }
 
     public override string Title => "Hastalar";
+
+    public override ModuleTheme Theme => ModuleTheme.Patients;
+
+    public override Permission? RequiredPermission => Permission.ManagePatients;
+
+    protected override string Description
+    {
+        get
+        {
+            int children = Grid.Rows.Count(patient => patient is { IsActive: true, Age: < 18 });
+            return $"{ActiveCount} kayıtlı hasta, {children} çocuk";
+        }
+    }
 
     protected override CrudDialog<IPatientService, Patient, PatientInput> CreateDialog(Patient? entity) =>
         new PatientDialog(Services, entity);
@@ -49,23 +63,8 @@ public sealed class PatientModule : CrudModule<IPatientService, Patient, Patient
         return Task.CompletedTask;
     }
 
-    private async Task ShowHistoryAsync()
-    {
-        if (SelectedRow is not { } patient)
-        {
-            return;
-        }
-
-        OperationResult<IReadOnlyList<Appointment>> history =
-            await Services.RunAsync((IPatientService service) => service.GetHistoryAsync(patient.Id));
-
-        if (!history.IsSuccess)
-        {
-            Messages.ShowError(this, history.ErrorMessage);
-            return;
-        }
-
-        using var report = new PatientHistoryReport(patient, history.Value);
-        report.ShowPreview(this);
-    }
+    private Task ShowHistoryAsync() =>
+        SelectedRow is { } patient
+            ? PatientHistoryReport.ShowAsync(this, Services, patient)
+            : Task.CompletedTask;
 }

@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\hospital.svg" />
+    <EmbeddedResource Include="Assets\Drawings\*.svg" />
   </ItemGroup>
 
   <!-- Formlar kodla kurulur; Visual Studio bunları tasarımcı yerine kod olarak açar -->

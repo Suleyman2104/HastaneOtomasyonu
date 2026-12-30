@@ -4,7 +4,10 @@ using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using DevExpress.XtraSplashScreen;
 using HospitalAutomation.Business;
+using HospitalAutomation.Business.Abstract;
+using HospitalAutomation.Business.Common;
 using HospitalAutomation.UI.Common;
+using HospitalAutomation.UI.Dialogs;
 using HospitalAutomation.UI.Modules;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,10 +24,41 @@ public static class Program
         Application.ThreadException += (_, e) => ShowUnexpectedError(e.Exception);
 
         using ServiceProvider? services = TryStartServices();
-        if (services is not null)
+        while (services is not null && SignIn(services) && RunMainForm(services))
         {
-            Application.Run(services.GetRequiredService<MainForm>());
+            // Oturum kapatıldı; başka bir kullanıcı girebilsin diye giriş penceresi yeniden açılır
         }
+    }
+
+    /// <summary>Giriş penceresini açar. Hiç kullanıcı yoksa önce yönetici hesabı oluşturulur.</summary>
+    /// <returns>Oturum açıldıysa <c>true</c>, kullanıcı vazgeçtiyse <c>false</c>.</returns>
+    private static bool SignIn(IServiceProvider services)
+    {
+        var runner = services.GetRequiredService<ServiceRunner>();
+        OperationResult<bool> isSetupRequired = runner
+            .RunAsync((IAuthenticationService service) => service.IsSetupRequiredAsync()).GetAwaiter().GetResult();
+
+        if (!isSetupRequired.IsSuccess)
+        {
+            Messages.ShowError(null, isSetupRequired.ErrorMessage);
+            return false;
+        }
+
+        using AccountDialog dialog =
+            isSetupRequired.Value ? new FirstAdministratorDialog(runner) : new LoginDialog(runner);
+        return dialog.ShowDialog() == DialogResult.OK;
+    }
+
+    /// <summary>Ana pencereyi oturumu açık kullanıcının yetkileriyle kurar ve kapanana kadar çalıştırır.</summary>
+    /// <returns>Kullanıcı yalnızca oturumunu kapattıysa <c>true</c>, uygulamadan çıktıysa <c>false</c>.</returns>
+    private static bool RunMainForm(IServiceProvider services)
+    {
+        using IServiceScope session = services.CreateScope();
+        var mainForm = session.ServiceProvider.GetRequiredService<MainForm>();
+        Application.Run(mainForm);
+
+        session.ServiceProvider.GetRequiredService<IAuthenticationService>().SignOut();
+        return mainForm.IsSignOutRequested;
     }
 
     /// <summary>Dil, tema ve DevExpress metinlerini ayarlar. İlk pencere açılmadan önce çağrılmalıdır.</summary>
@@ -46,16 +80,20 @@ public static class Program
         TurkishLocalization.Apply();
     }
 
-    /// <summary>İş katmanını ve ekranları kaydeder. Modüller şeritte buradaki sırayla görünür.</summary>
+    /// <summary>
+    /// Ekranları kaydeder. Modüller şeritte buradaki sırayla görünür. Yetkiler kullanıcıya göre değiştiği için
+    /// ana pencere ve modüller her oturumda yeniden kurulur.
+    /// </summary>
     public static IServiceCollection AddUserInterface(this IServiceCollection services) => services
         .AddSingleton<ServiceRunner>()
-        .AddSingleton<ModuleControl, DashboardModule>()
-        .AddSingleton<ModuleControl, AppointmentModule>()
-        .AddSingleton<ModuleControl, PatientModule>()
-        .AddSingleton<ModuleControl, DoctorModule>()
-        .AddSingleton<ModuleControl, DepartmentModule>()
-        .AddSingleton<ModuleControl, AiAssistantModule>()
-        .AddSingleton<MainForm>();
+        .AddScoped<ModuleControl, DashboardModule>()
+        .AddScoped<ModuleControl, AppointmentModule>()
+        .AddScoped<ModuleControl, PatientModule>()
+        .AddScoped<ModuleControl, DoctorModule>()
+        .AddScoped<ModuleControl, DepartmentModule>()
+        .AddScoped<ModuleControl, AiAssistantModule>()
+        .AddScoped<ModuleControl, UserModule>()
+        .AddScoped<MainForm>();
 
     /// <summary>Ayarları okur ve veritabanını hazırlar. Başarısız olursa nedenini gösterir ve <c>null</c> döner.</summary>
     private static ServiceProvider? TryStartServices()

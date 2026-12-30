@@ -13,7 +13,7 @@ public sealed class DepartmentDialog : CrudDialog<IDepartmentService, Department
     private readonly MemoEdit _description = Editors.CreateMemo(EntityLimits.DepartmentDescriptionMax);
 
     public DepartmentDialog(ServiceRunner services, Department? department)
-        : base(services, "Bölüm", department, new Size(480, 280))
+        : base(services, ModuleTheme.Departments, "Bölüm", department, new Size(480, 280))
     {
         _name.Text = department?.Name;
         _description.Text = department?.Description;

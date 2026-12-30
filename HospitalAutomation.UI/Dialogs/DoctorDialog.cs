@@ -16,7 +16,7 @@ public sealed class DoctorDialog : PersonDialog<IDoctorService, Doctor, DoctorIn
     private readonly TextEdit _roomNumber = Editors.CreateText(EntityLimits.RoomNumberMax, "isteğe bağlı");
 
     public DoctorDialog(ServiceRunner services, Doctor? doctor)
-        : base(services, "Doktor", doctor, new Size(620, 290))
+        : base(services, ModuleTheme.Doctors, "Doktor", doctor, new Size(620, 290))
     {
         _title = Editors.CreateEnum(doctor?.Title ?? DoctorTitle.Specialist);
         _department.EditValue = doctor?.DepartmentId;

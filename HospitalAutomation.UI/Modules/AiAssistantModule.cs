@@ -6,6 +6,7 @@ using DevExpress.XtraLayout.Utils;
 using HospitalAutomation.Business.Abstract;
 using HospitalAutomation.Business.Common;
 using HospitalAutomation.Business.Models;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.Entities.Enums;
 using HospitalAutomation.Entities.Validation;
 using HospitalAutomation.UI.Common;
@@ -67,6 +68,7 @@ public sealed class AiAssistantModule : ModuleControl
         AddActions("Asistan",
             new ModuleAction("Öneriyle Randevu Ver", Icons.Appointment, CreateAppointmentAsync)
             {
+                RequiredPermission = Permission.ManageAppointments,
                 CanExecute = () => _suggestion is not null
             },
             new ModuleAction("Özeti Kopyala", Icons.Copy, CopySummaryAsync)
@@ -78,7 +80,13 @@ public sealed class AiAssistantModule : ModuleControl
 
     public override string Title => "Yapay Zekâ Asistanı";
 
+    public override ModuleTheme Theme => ModuleTheme.Assistant;
+
+    public override Permission? RequiredPermission => Permission.UseAiAssistant;
+
     public override string StatusText => "Yapay zekâ önerileri tanı yerine geçmez.";
+
+    protected override string Description => "Şikâyete göre bölüm önerir, doktor notunu hastanın diline çevirir";
 
     public override Task RefreshAsync() => Task.CompletedTask;
 

@@ -48,7 +48,8 @@ public sealed class AppointmentDialog : EditDialog
     }
 
     private AppointmentDialog(ServiceRunner services, Appointment? appointment, AppointmentDraft draft)
-        : base(services, appointment is null ? "Yeni Randevu" : "Randevuyu Düzenle", new Size(620, 400))
+        : base(services, ModuleTheme.Appointments,
+            appointment is null ? "Yeni Randevu" : "Randevuyu Düzenle", new Size(620, 400))
     {
         _appointment = appointment;
 

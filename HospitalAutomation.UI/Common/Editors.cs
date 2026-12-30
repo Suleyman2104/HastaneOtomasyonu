@@ -2,6 +2,7 @@ using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.Mask;
+using HospitalAutomation.Business.Security;
 using HospitalAutomation.Entities.Common;
 using HospitalAutomation.Entities.Enums;
 
@@ -18,6 +19,14 @@ public static class Editors
         var editor = new TextEdit();
         editor.Properties.MaxLength = maxLength;
         editor.Properties.NullValuePrompt = prompt;
+        return editor;
+    }
+
+    /// <summary>Yazılanı gizleyen parola kutusu.</summary>
+    public static TextEdit CreatePassword()
+    {
+        TextEdit editor = CreateText(PasswordPolicy.MaxLength);
+        editor.Properties.UseSystemPasswordChar = true;
         return editor;
     }
 

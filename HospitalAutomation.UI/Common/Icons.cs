@@ -3,7 +3,7 @@ using DevExpress.Utils.Svg;
 
 namespace HospitalAutomation.UI.Common;
 
-/// <summary>Uygulamada kullanılan simgeler. Uygulama simgesi dışındaki görseller DevExpress'in hazır simge kitaplığından gelir.</summary>
+/// <summary>Uygulamada kullanılan simgeler. Komut simgeleri DevExpress'in hazır simge kitaplığından gelir.</summary>
 public static class Icons
 {
     public static SvgImage Hospital =>
@@ -24,6 +24,8 @@ public static class Icons
     public static SvgImage Examination => Get("business%20objects/bo_resume");
     public static SvgImage Prescription => Get("business%20objects/bo_note");
     public static SvgImage Idea => Get("icon%20builder/business_idea");
+    public static SvgImage Key => Drawings.Get("key");
+    public static SvgImage SignOut => Drawings.Get("sign-out");
     public static SvgImage Copy => Get("icon%20builder/actions_copy");
 
     private static SvgImage Get(string name) => ImageResourceCache.Default.GetSvgImage($"svgimages/{name}.svg");

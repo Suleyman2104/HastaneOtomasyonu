@@ -17,7 +17,7 @@ public sealed class PatientDialog : PersonDialog<IPatientService, Patient, Patie
     private readonly MemoEdit _address = Editors.CreateMemo(EntityLimits.AddressMax);
 
     public PatientDialog(ServiceRunner services, Patient? patient)
-        : base(services, "Hasta", patient, new Size(620, 400))
+        : base(services, ModuleTheme.Patients, "Hasta", patient, new Size(620, 400))
     {
         _birthDate = Editors.CreateDate(patient?.BirthDate);
         _birthDate.Properties.MaxValue = DateTime.Today;

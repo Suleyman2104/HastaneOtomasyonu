@@ -1,4 +1,5 @@
 using DevExpress.Utils.Svg;
+using HospitalAutomation.Business.Security;
 
 namespace HospitalAutomation.UI.Modules;
 
@@ -9,6 +10,9 @@ public sealed record ModuleAction(string Caption, SvgImage Icon, Func<Task> Exec
     public Func<bool>? CanExecute { get; init; }
 
     public Keys Shortcut { get; init; } = Keys.None;
+
+    /// <summary>Komut için gereken yetki. Yetkisi olmayan kullanıcı düğmeyi hiç görmez.</summary>
+    public Permission? RequiredPermission { get; init; }
 
     public bool IsEnabled => CanExecute?.Invoke() ?? true;
 }

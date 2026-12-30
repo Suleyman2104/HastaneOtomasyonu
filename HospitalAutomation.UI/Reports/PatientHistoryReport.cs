@@ -1,5 +1,8 @@
+using HospitalAutomation.Business.Abstract;
+using HospitalAutomation.Business.Common;
 using HospitalAutomation.Entities;
 using HospitalAutomation.Entities.Enums;
+using HospitalAutomation.UI.Common;
 
 namespace HospitalAutomation.UI.Reports;
 
@@ -27,6 +30,22 @@ public sealed class PatientHistoryReport : HospitalReport
             new ReportColumn("Durum", nameof(HistoryRow.Status), 1.1),
             new ReportColumn("Muayene", nameof(HistoryRow.Examination), 3),
             new ReportColumn("Reçete", nameof(HistoryRow.Prescriptions), 2.2));
+    }
+
+    /// <summary>Hastanın geçmişini yükler ve raporun önizlemesini açar; hasta ve randevu ekranları kullanır.</summary>
+    public static async Task ShowAsync(Control owner, ServiceRunner services, Patient patient)
+    {
+        OperationResult<IReadOnlyList<Appointment>> history =
+            await services.RunAsync((IPatientService service) => service.GetHistoryAsync(patient.Id));
+
+        if (!history.IsSuccess)
+        {
+            Messages.ShowError(owner, history.ErrorMessage);
+            return;
+        }
+
+        using var report = new PatientHistoryReport(patient, history.Value);
+        report.ShowPreview(owner);
     }
 
     public sealed record HistoryRow(
