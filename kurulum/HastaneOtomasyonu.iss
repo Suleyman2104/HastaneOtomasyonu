@@ -2,7 +2,7 @@
 ; Setup dosyasını üretmek için: kurulum\setup-olustur.ps1
 
 #define Ad "Hastane Otomasyonu"
-#define Surum "1.1.0"
+#define Surum "1.2.0"
 #define Program "HospitalAutomation.UI.exe"
 
 [Setup]
