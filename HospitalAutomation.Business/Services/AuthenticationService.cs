@@ -38,7 +38,7 @@ internal sealed class AuthenticationService : ServiceBase, IAuthenticationServic
                 throw new BusinessRuleException("Yönetici hesabı zaten oluşturulmuş. Lütfen giriş yapınız.");
             }
 
-            User user = UserService.CreateUser(input with { Role = UserRole.Administrator, DoctorId = null });
+            User user = UserService.CreateApprovedUser(input with { Role = UserRole.Administrator, DoctorId = null });
             _users.Add(user);
             return await StartSessionAsync(user, cancellationToken);
         });
@@ -58,6 +58,12 @@ internal sealed class AuthenticationService : ServiceBase, IAuthenticationServic
             if (!user.IsActive || user.Doctor is { IsActive: false })
             {
                 throw new BusinessRuleException("Bu hesap pasif durumda. Lütfen yöneticinize başvurunuz.");
+            }
+
+            if (!user.IsApproved)
+            {
+                throw new BusinessRuleException(
+                    "Üyeliğiniz henüz onaylanmadı. Yönetici onayladıktan sonra giriş yapabilirsiniz.");
             }
 
             return await StartSessionAsync(user, cancellationToken);

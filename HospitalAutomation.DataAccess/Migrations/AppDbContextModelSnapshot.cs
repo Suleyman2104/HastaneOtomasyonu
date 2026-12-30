@@ -356,6 +356,9 @@ namespace HospitalAutomation.DataAccess.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsApproved")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("LastLoginAt")
                         .HasPrecision(0)
                         .HasColumnType("datetime2(0)");

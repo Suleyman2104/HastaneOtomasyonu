@@ -110,6 +110,6 @@ public abstract class CrudService<TEntity, TInput> : SecuredService, ICrudServic
     /// <summary>Kayda bağlı, korunması gereken geçmiş kayıtların olup olmadığını bildirir.</summary>
     protected abstract Task<bool> HasHistoryAsync(TEntity entity, CancellationToken cancellationToken);
 
-    private async Task<TEntity> FindRequiredAsync(int id, CancellationToken cancellationToken) =>
+    protected async Task<TEntity> FindRequiredAsync(int id, CancellationToken cancellationToken) =>
         await Repository.GetByIdAsync(id, cancellationToken) ?? throw new RecordNotFoundException(RecordName);
 }

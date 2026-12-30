@@ -22,6 +22,9 @@ public static class RolePermissions
         ]
     };
 
+    /// <summary>Üye olurken seçilebilen roller. Yönetici hesabını yalnızca başka bir yönetici açabilir.</summary>
+    public static IReadOnlyList<UserRole> RegistrationRoles { get; } = [UserRole.Doctor, UserRole.Receptionist];
+
     public static bool Allows(UserRole role, Permission permission) =>
         Table.TryGetValue(role, out HashSet<Permission>? permissions) && permissions.Contains(permission);
 }

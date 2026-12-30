@@ -53,6 +53,9 @@ public class User : BaseEntity
 
     public Doctor? Doctor { get; private set; }
 
+    /// <summary>Onaylanmamış hesapla giriş yapılamaz. Her hesap onaysız başlar.</summary>
+    public bool IsApproved { get; private set; }
+
     public DateTime? LastLoginAt { get; private set; }
 
     public override string DisplayName => FullName;
@@ -70,6 +73,8 @@ public class User : BaseEntity
         Role = role;
         DoctorId = role == UserRole.Doctor ? doctorId : null;
     }
+
+    public void Approve() => IsApproved = true;
 
     public void RecordLogin(DateTime time) => LastLoginAt = time;
 }
