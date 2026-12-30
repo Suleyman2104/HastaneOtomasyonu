@@ -13,6 +13,7 @@ public static class Icons
     public static SvgImage Delete => Get("icon%20builder/actions_trash");
     public static SvgImage Undo => Get("icon%20builder/actions_undo");
     public static SvgImage Refresh => Get("icon%20builder/actions_refresh");
+    public static SvgImage Approve => Get("icon%20builder/actions_checkcircled");
     public static SvgImage Cancel => Get("icon%20builder/actions_deletecircled");
     public static SvgImage Absent => Get("icon%20builder/actions_removecircled");
     public static SvgImage Excel => Get("export/exporttoxlsx");

@@ -5,14 +5,16 @@ using HospitalAutomation.UI.Common;
 
 namespace HospitalAutomation.UI.Dialogs;
 
-/// <summary>Ana pencereden önce açılan giriş ve ilk kurulum pencerelerinin ortak görünümü: solda çizim, sağda form.</summary>
+/// <summary>Ana pencereden önce açılan giriş, üyelik ve ilk kurulum pencerelerinin ortak görünümü: solda çizim, sağda form.</summary>
 public abstract class AccountDialog : EditDialog
 {
     private const int SidePanelWidth = 320;
 
-    protected AccountDialog(ServiceRunner services, string heading, string explanation, string saveCaption, Size formSize)
+    protected AccountDialog(
+        ServiceRunner services, string heading, string explanation, string saveCaption, Size formSize,
+        string cancelCaption = "Çıkış")
         : base(services, null, Messages.ApplicationName, new Size(formSize.Width + SidePanelWidth, formSize.Height),
-            saveCaption, "Çıkış")
+            saveCaption, cancelCaption)
     {
         IconOptions.ShowIcon = true;
         IconOptions.SvgImage = Icons.Hospital;
@@ -27,14 +29,16 @@ public abstract class AccountDialog : EditDialog
         AddControl(string.Empty, CreateLabel(explanation, fontSizeDelta: 1, FontStyle.Regular));
     }
 
-    // Açılışta kaydedilecek bir çalışma yoktur; "Çıkış" sorulmadan kapatır
+    // Bu pencerelerde kaybolacak bir çalışma yoktur; sorulmadan kapanırlar
     protected override bool ConfirmsUnsavedChanges => false;
 
     /// <summary>Giriş alanını, adı üstünde olacak şekilde ekler.</summary>
-    protected void AddField(string caption, BaseEdit editor, string? propertyName = null)
+    protected LayoutControlItem AddField(
+        string caption, BaseEdit editor, string? propertyName = null, BaseLayoutItem? relativeTo = null)
     {
-        LayoutControlItem item = AddEditor(caption, editor, propertyName);
+        LayoutControlItem item = AddEditor(caption, editor, propertyName, relativeTo);
         item.TextLocation = Locations.Top;
+        return item;
     }
 
     private static LabelControl CreateLabel(string text, int fontSizeDelta, FontStyle style)

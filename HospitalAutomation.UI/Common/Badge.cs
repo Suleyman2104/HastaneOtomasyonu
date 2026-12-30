@@ -45,6 +45,11 @@ public sealed record Badge(Color Color, string? Icon = null)
     /// <summary>Yalnızca pasif kayıtlar işaretlenir; kayıtların çoğu aktif olduğu için onlar düz yazı kalır.</summary>
     public static Badge? For(BaseEntity entity) => entity.IsActive ? null : new Badge(Color.Gray);
 
+    /// <summary>Hesaplarda pasif kayıtların yanında onay bekleyen üyelikler de işaretlenir.</summary>
+    public static Badge? For(User user) => user is { IsActive: true, IsApproved: false }
+        ? new Badge(ColorTranslator.FromHtml("#D85A30"))
+        : For((BaseEntity)user);
+
     public static Badge? ForDepartment(Department? department)
     {
         if (department is null)

@@ -28,6 +28,7 @@ public sealed class DashboardModule : ModuleControl
     private readonly ChartControl _statusChart = CreateChart();
     private readonly IUserSession _session;
     private DashboardSummary? _summary;
+    private int _pendingAccounts;
     private int _loadVersion;
 
     public DashboardModule(ServiceRunner services, IUserSession session) : base(services)
@@ -67,7 +68,8 @@ public sealed class DashboardModule : ModuleControl
         : $"Seçili dönemde {_summary.AppointmentsByStatus.Values.Sum()} randevu";
 
     protected override string Description =>
-        $"{GetGreeting()}, {_session.Current?.FullName}. Bugün {DateTime.Today:d MMMM yyyy dddd}.";
+        $"{GetGreeting()}, {_session.Current?.FullName}. Bugün {DateTime.Today:d MMMM yyyy dddd}." +
+        (_pendingAccounts > 0 ? $" {_pendingAccounts} üyelik onayınızı bekliyor." : string.Empty);
 
     public override async Task RefreshAsync()
     {
@@ -76,6 +78,7 @@ public sealed class DashboardModule : ModuleControl
         DateTime to = _to.DateTime;
         OperationResult<DashboardSummary> result =
             await Services.RunAsync((IStatisticsService service) => service.GetDashboardAsync(from, to));
+        int pendingAccounts = await CountPendingAccountsAsync();
 
         // Beklerken tarih yeniden değiştiyse bu sonuç eskimiştir
         if (version != _loadVersion || IsDisposed)
@@ -90,8 +93,22 @@ public sealed class DashboardModule : ModuleControl
         }
 
         _summary = result.Value;
+        _pendingAccounts = pendingAccounts;
         ShowSummary(_summary);
         NotifyStateChanged();
+    }
+
+    /// <summary>Yönetici, yeni başvuruları Kullanıcılar ekranını açmadan da fark eder.</summary>
+    private async Task<int> CountPendingAccountsAsync()
+    {
+        if (!_session.Can(Permission.ManageUsers))
+        {
+            return 0;
+        }
+
+        // Sayı okunamazsa grafikler yine de gösterilir; başvurular Kullanıcılar ekranında zaten listelenir
+        OperationResult<int> result = await Services.RunAsync((IUserService service) => service.CountPendingAsync());
+        return result.IsSuccess ? result.Value : 0;
     }
 
     private static string GetGreeting() => DateTime.Now.Hour switch
